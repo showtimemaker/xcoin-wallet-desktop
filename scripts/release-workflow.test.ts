@@ -18,6 +18,19 @@ describe("release metadata", () => {
       expect(workflow).toContain(`arch: ${arch}`);
     }
   });
+
+  it("requires Apple signing and notarization for macOS releases", () => {
+    expect(workflow).toContain("HAS_APPLE_SIGNING_IDENTITY:");
+    expect(workflow).toContain("HAS_APPLE_NOTARIZATION:");
+    expect(workflow).toContain("Require Apple signing and notarization credentials");
+    expect(workflow).toContain("Missing required GitHub Actions secrets");
+  });
+
+  it("rejects ad-hoc macOS signatures before publishing", () => {
+    expect(workflow).toContain("Verify macOS signature and notarization");
+    expect(workflow).toContain("Signature=adhoc");
+    expect(workflow).toContain("The macOS app is still ad-hoc signed");
+  });
 });
 
 describe("release artifact names", () => {

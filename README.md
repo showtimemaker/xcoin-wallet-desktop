@@ -18,6 +18,22 @@ Linux releases are built from Ubuntu 22.04 packages and include:
 - `.rpm` for Fedora, RHEL, openSUSE, and other RPM-based distributions
 - `.AppImage` for distro-agnostic desktop use
 
+### macOS release signing
+
+macOS DMGs must be Developer ID signed and notarized before publication.
+Configure these repository secrets in **Settings > Secrets and variables >
+Actions**:
+
+- `APPLE_CERTIFICATE`: base64-encoded `.p12` Developer ID Application certificate
+- `APPLE_CERTIFICATE_PASSWORD`: password used to export the `.p12`
+- `APPLE_SIGNING_IDENTITY`: signing identity from `security find-identity -v -p codesigning`
+- `APPLE_ID`: Apple developer account email
+- `APPLE_PASSWORD`: Apple app-specific password
+- `APPLE_TEAM_ID`: Apple Developer Team ID
+
+The release workflow will fail rather than publish an ad-hoc signed or
+unnotarized macOS application.
+
 Release assets use the format
 `XCoin-Wallet-v<version>-<OS>-<architecture>.<format>`, for example
 `XCoin-Wallet-v0.1.0-Linux-x64.AppImage`. Windows installers use
