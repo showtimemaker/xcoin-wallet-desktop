@@ -1,7 +1,7 @@
-# Tauri + React + Typescript
+# XCoin Wallet
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+A cross-platform desktop wallet for securely managing Xcoin assets and transactions.
 
-## Recommended IDE Setup
+## License
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+This project is licensed under the [MIT License](LICENSE).
