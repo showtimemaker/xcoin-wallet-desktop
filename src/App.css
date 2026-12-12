@@ -1,1 +1,96 @@
 @import "tailwindcss";
+
+@font-face { font-family: "Big Shoulders Display"; font-style: normal; font-weight: 800; font-display: swap; src: url("/fonts/BigShouldersDisplay-800.woff2") format("woff2"); }
+@font-face { font-family: "Big Shoulders Display"; font-style: normal; font-weight: 900; font-display: swap; src: url("/fonts/BigShouldersDisplay-900.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/IBMPlexMono-500.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/IBMPlexMono-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/IBMPlexSans-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/IBMPlexSans-500.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/IBMPlexSans-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/IBMPlexSans-700.woff2") format("woff2"); }
+
+@theme {
+  --font-sans: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, monospace;
+  --font-display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+}
+
+:root {
+  font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  color: #0b0b0b;
+  background: #f2f4ea;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+  overflow: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+.font-display {
+  font-family: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.primaryButton,
+.smallButton,
+.dangerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #0b0b0b;
+  background: #ffffff;
+  color: #0b0b0b;
+  padding: 13px 16px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 4px 4px 0 #0b0b0b;
+  cursor: pointer;
+}
+
+.primaryButton {
+  background: #c7ff2e;
+}
+
+.smallButton {
+  padding: 8px 10px;
+  font-size: 11px;
+  box-shadow: 3px 3px 0 #0b0b0b;
+}
+
+.dangerButton {
+  background: #d6262f;
+  color: #ffffff;
+}
+
+.primaryButton:disabled,
+.smallButton:disabled,
+.dangerButton:disabled {
+  cursor: not-allowed;
+  background: #d3d6cb;
+  color: #7a7f6d;
+  border-color: #a8ad9a;
+  box-shadow: none;
+}
