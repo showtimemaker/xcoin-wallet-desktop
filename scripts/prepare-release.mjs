@@ -57,13 +57,14 @@ if (packageStart === -1) {
 const nextSection = cargoOriginal.indexOf("\n[", packageStart + "[package]".length);
 const packageEnd = nextSection === -1 ? cargoOriginal.length : nextSection;
 const cargoPackage = cargoOriginal.slice(packageStart, packageEnd);
-const updatedCargoPackage = cargoPackage.replace(
-  /^(\s*version\s*=\s*)"[^\"]*"$/m,
-  `$1"${version}"`,
-);
-if (updatedCargoPackage === cargoPackage) {
+const cargoVersion = /^(\s*version\s*=\s*)"[^\"]*"$/m;
+if (!cargoVersion.test(cargoPackage)) {
   throw new Error(`Could not find the root package version in ${files.cargo}`);
 }
+const updatedCargoPackage = cargoPackage.replace(
+  cargoVersion,
+  `$1"${version}"`,
+);
 const cargoUpdated =
   cargoOriginal.slice(0, packageStart) +
   updatedCargoPackage +
