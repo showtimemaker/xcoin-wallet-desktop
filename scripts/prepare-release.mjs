@@ -75,7 +75,7 @@ if (cargoUpdated !== cargoOriginal) {
 
 const cargoLockOriginal = fs.readFileSync(files.cargoLock, "utf8");
 const rootCargoPackage =
-  /(\[\[package\]\]\nname = "xcoin-wallet-desktop"\n)version = "[^"]+"/;
+  /(\[\[package\]\]\r?\nname = "xcoin-wallet-desktop"\r?\n)version = "[^"]+"/;
 const cargoLockUpdated = cargoLockOriginal.replace(
   rootCargoPackage,
   `$1version = "${version}"`,
