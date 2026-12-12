@@ -1,0 +1,124 @@
+import { useState } from "react";
+import type * as React from "react";
+import { AuthLayout, Field, PassFields } from "../components/UI";
+import { walletApi } from "../lib/tauri";
+import { useWalletStore } from "../store/walletStore";
+
+export function CreateWallet() {
+  const [seed, setSeed] = useState<string | null>(null);
+  const [groups, setGroups] = useState<string[]>([]);
+  const [ask, setAsk] = useState<number[]>([]);
+  const setScreen = useWalletStore((state) => state.setScreen);
+  const refreshState = useWalletStore((state) => state.refreshState);
+  const goUnlocked = useWalletStore((state) => state.goUnlocked);
+  const notify = useWalletStore((state) => state.notify);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const pw = String(form.get("pw") ?? "");
+    const pw2 = String(form.get("pw2") ?? "");
+    if (pw.length < 8) return notify("Use a passphrase of at least 8 characters.", "error");
+    if (pw !== pw2) return notify("The two passphrases are different.", "error");
+    try {
+      const made = await walletApi.create(pw);
+      const nextGroups = made.seed.match(/.{8}/g) ?? [];
+      setSeed(made.seed);
+      setGroups(nextGroups);
+      setAsk([2 + Math.floor(Math.random() * 2), 5 + Math.floor(Math.random() * 2)]);
+      await refreshState();
+      notify("Wallet created.", "ok");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error), "error");
+    }
+  };
+
+  if (seed) {
+    const verify = async (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const a = String(form.get("a") ?? "").trim().toLowerCase();
+      const b = String(form.get("b") ?? "").trim().toLowerCase();
+      if (a !== groups[ask[0]] || b !== groups[ask[1]]) {
+        return notify("Those groups do not match the seed. Check your copy.", "error");
+      }
+      if (!form.get("ok")) return notify("Tick the box once the seed is written down.", "error");
+      await goUnlocked();
+    };
+    return (
+      <main className="mx-auto h-full max-w-[860px] overflow-y-auto p-8">
+        <h1 className="font-display text-[64px] leading-none">Write down your seed</h1>
+        <p className="mt-5 border-[3px] border-[#0b0b0b] bg-[#c7ff2e] p-4 font-medium">
+          This seed is the only way to recover XID if this computer or passphrase is lost.
+        </p>
+        <div className="mt-6 grid grid-cols-4 border-[3px] border-[#0b0b0b] bg-white max-[700px]:grid-cols-2">
+          {groups.map((group, index) => (
+            <div key={index} className="border-b-2 border-r-2 border-[#0b0b0b] p-3">
+              <i className="block font-mono text-[10px] text-[#4b5338] not-italic">{String(index + 1).padStart(2, "0")}</i>
+              <b className="font-mono text-lg">{group}</b>
+            </div>
+          ))}
+        </div>
+        <form onSubmit={verify} className="mt-6 grid gap-4 border-[3px] border-[#0b0b0b] bg-white p-5 shadow-[6px_6px_0_#0b0b0b]">
+          <p>Type groups <b>{ask[0] + 1}</b> and <b>{ask[1] + 1}</b> from your copy.</p>
+          <div className="grid grid-cols-2 gap-3 max-[700px]:grid-cols-1">
+            <Field name="a" label={`Group ${ask[0] + 1}`} />
+            <Field name="b" label={`Group ${ask[1] + 1}`} />
+          </div>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" name="ok" className="mt-1 h-5 w-5" />
+            <span>I wrote the seed down offline and understand nobody can recover it for me.</span>
+          </label>
+          <button className="primaryButton justify-self-start" type="submit">Open my wallet →</button>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <AuthLayout eyebrow="New wallet" title={<><span>New</span><br /><span>seed</span></>} onBack={() => setScreen("welcome")}>
+      <h2 className="font-display text-[40px]">Choose a passphrase</h2>
+      <form onSubmit={submit} className="grid gap-4" autoComplete="off">
+        <PassFields />
+        <button className="primaryButton justify-self-start" type="submit">Create wallet →</button>
+      </form>
+    </AuthLayout>
+  );
+}
+
+export function RestoreWallet() {
+  const setScreen = useWalletStore((state) => state.setScreen);
+  const goUnlocked = useWalletStore((state) => state.goUnlocked);
+  const notify = useWalletStore((state) => state.notify);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const seed = String(form.get("seed") ?? "");
+    const pw = String(form.get("pw") ?? "");
+    const pw2 = String(form.get("pw2") ?? "");
+    if (pw.length < 8) return notify("Use a passphrase of at least 8 characters.", "error");
+    if (pw !== pw2) return notify("The two passphrases are different.", "error");
+    try {
+      await walletApi.restore(seed, pw);
+      notify("Wallet restored.", "ok");
+      await goUnlocked();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error), "error");
+    }
+  };
+
+  return (
+    <AuthLayout eyebrow="Restore" title={<><span>Bring your</span><br /><span>XID back</span></>} onBack={() => setScreen("welcome")}>
+      <h2 className="font-display text-[40px]">Your seed</h2>
+      <form onSubmit={submit} className="grid gap-4" autoComplete="off">
+        <label className="grid gap-2">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Seed (64 characters)</span>
+          <textarea name="seed" required className="min-h-24 resize-none border-[3px] border-[#0b0b0b] bg-[#f2f4ea] p-3 font-mono" />
+        </label>
+        <PassFields />
+        <button className="primaryButton justify-self-start" type="submit">Restore wallet →</button>
+      </form>
+    </AuthLayout>
+  );
+}

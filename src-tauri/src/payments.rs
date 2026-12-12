@@ -1,0 +1,221 @@
+use std::sync::Mutex;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tauri::State;
+use xcoin_wallet_rust::transaction::estimate_transaction_size;
+use xcoin_wallet_rust::{
+    AccountIndex, FeeRate, PrevOut, RpcBackend, Satoshis, Utxo, address_to_script_pubkey,
+    build_unsigned_transaction, fee_for, xid_to_satoshis,
+};
+
+use crate::chain::{all_utxos, explorer};
+use crate::state::{AppState, error, ok, snapshot_app_state};
+
+pub(crate) fn payment_plan_with_mature(
+    state: &AppState,
+    destination: &str,
+    amount_text: &str,
+    mut mature: Vec<Utxo>,
+) -> Result<(Satoshis, Satoshis, Satoshis, usize, u32), String> {
+    let amount = xid_to_satoshis(amount_text).map_err(|error| error.to_string())?;
+    address_to_script_pubkey(destination, state.network()).map_err(|error| error.to_string())?;
+    mature.sort_by(|a, b| b.amount.cmp(&a.amount));
+    let fee_rate = FeeRate::sat_per_vb(1);
+    let mut selected = Vec::new();
+    let mut total = Satoshis(0);
+    for utxo in mature {
+        selected.push(utxo);
+        total = total
+            .checked_add(selected.last().unwrap().amount)
+            .unwrap_or(total);
+        let fee = fee_for(selected.len(), 2, fee_rate);
+        if total.0 >= amount.0 + fee.0 {
+            let change = total
+                .checked_sub(amount)
+                .and_then(|value| value.checked_sub(fee))
+                .unwrap_or(Satoshis(0));
+            let (_, vsize) = estimate_transaction_size(selected.len(), 2);
+            return Ok((amount, fee, change, selected.len(), vsize as u32));
+        }
+    }
+    Err(format!(
+        "insufficient spendable funds: have {} XID",
+        total.to_xid_string()
+    ))
+}
+
+#[tauri::command]
+pub(crate) async fn payment_preview_send(
+    state: State<'_, Mutex<AppState>>,
+    destination: String,
+    amount: String,
+    index: u32,
+) -> Result<Value, String> {
+    if index != 0 {
+        return Ok(error("only account index 0 can send"));
+    }
+    let snapshot = {
+        let state = state.lock().unwrap();
+        snapshot_app_state(&state)
+    };
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let (_, mature, immature, _) = all_utxos(&snapshot)?;
+        let (amount_sats, fee, change, inputs, vsize) =
+            payment_plan_with_mature(&snapshot, &destination, &amount, mature.clone())?;
+        let spendable = mature.iter().fold(Satoshis(0), |sum, utxo| {
+            sum.checked_add(utxo.amount).unwrap_or(sum)
+        });
+        let maturing = immature.iter().fold(Satoshis(0), |sum, utxo| {
+            sum.checked_add(utxo.amount).unwrap_or(sum)
+        });
+        let balance = spendable.checked_add(maturing).unwrap_or(spendable);
+        Ok::<_, String>((amount_sats, fee, change, inputs, vsize, balance))
+    })
+    .await;
+    let (amount_sats, fee, change, inputs, vsize, balance) = match result {
+        Ok(Ok(value)) => value,
+        Ok(Err(message)) => return Ok(error(message)),
+        Err(_) => return Ok(error("send preview task was interrupted")),
+    };
+    let balance_after = balance
+        .checked_sub(amount_sats)
+        .and_then(|value| value.checked_sub(fee))
+        .unwrap_or(Satoshis(0));
+    Ok(ok(json!({
+        "fee": fee.to_xid_string(),
+        "change": change.to_xid_string(),
+        "vsize": vsize,
+        "inputs": inputs,
+        "balance_before": balance.to_xid_string(),
+        "balance_after": balance_after.to_xid_string(),
+        "mempool_accept": true
+    })))
+}
+
+#[tauri::command]
+pub(crate) async fn payment_send(
+    state: State<'_, Mutex<AppState>>,
+    destination: String,
+    amount: String,
+    index: u32,
+) -> Result<Value, String> {
+    if index != 0 {
+        return Ok(error("only account index 0 can send"));
+    }
+    let (snapshot, public) = {
+        let state = state.lock().unwrap();
+        if state.wallet.is_none() || state.public_address.is_none() {
+            return Ok(error("The wallet is locked."));
+        }
+        let public = match state.public_address.as_ref() {
+            Some(public) => public.clone(),
+            None => return Ok(error("The wallet is locked.")),
+        };
+        (snapshot_app_state(&state), public)
+    };
+    let broadcast_snapshot = snapshot_app_state(&snapshot);
+    let plan_result = tauri::async_runtime::spawn_blocking(move || {
+        let amount_sats = xid_to_satoshis(&amount).map_err(|error| error.to_string())?;
+        let destination_script = address_to_script_pubkey(&destination, snapshot.network())
+            .map_err(|error| error.to_string())?;
+        let (_, mut mature, _, _) = all_utxos(&snapshot)?;
+        mature.sort_by(|a, b| b.amount.cmp(&a.amount));
+        let fee_rate = FeeRate::sat_per_vb(1);
+        let mut selected = Vec::new();
+        let mut total = Satoshis(0);
+        let mut fee = Satoshis(0);
+        let mut change = Satoshis(0);
+        for utxo in mature {
+            selected.push(utxo);
+            total = total
+                .checked_add(selected.last().unwrap().amount)
+                .unwrap_or(total);
+            fee = fee_for(selected.len(), 2, fee_rate);
+            change = total
+                .checked_sub(amount_sats)
+                .and_then(|value| value.checked_sub(fee))
+                .unwrap_or(Satoshis(0));
+            if total.0 >= amount_sats.0 + fee.0 {
+                break;
+            }
+        }
+        if total.0 < amount_sats.0 + fee.0 {
+            return Err(format!(
+                "insufficient spendable funds: have {} XID",
+                total.to_xid_string()
+            ));
+        }
+        let mut outputs = vec![(destination_script, amount_sats.0)];
+        if change.0 > 0 {
+            outputs.push((public.two_leaf_script_pubkey.clone(), change.0));
+        }
+        let input_refs: Vec<(&str, u32)> = selected
+            .iter()
+            .map(|utxo| (utxo.txid.as_str(), utxo.vout))
+            .collect();
+        let raw = build_unsigned_transaction(&input_refs, &outputs, 0)
+            .map_err(|error| error.to_string())?;
+        let prevouts: Vec<PrevOut> = selected
+            .iter()
+            .map(|utxo| PrevOut {
+                txid: utxo.txid.clone(),
+                vout: utxo.vout,
+                script_pubkey: if utxo.kind.as_deref() == Some("carried") {
+                    public.carried_script_pubkey.clone()
+                } else {
+                    public.two_leaf_script_pubkey.clone()
+                },
+                amount: utxo.amount.0,
+                key_index: AccountIndex::new(0).unwrap(),
+            })
+            .collect();
+        Ok::<_, String>((raw, prevouts, fee))
+    })
+    .await;
+    let (raw, prevouts, fee) = match plan_result {
+        Ok(Ok(value)) => value,
+        Ok(Err(message)) => return Ok(error(message)),
+        Err(_) => return Ok(error("send planning task was interrupted")),
+    };
+    let signed = {
+        let state = state.lock().unwrap();
+        let wallet = match state.wallet.as_ref() {
+            Some(wallet) => wallet,
+            None => return Ok(error("The wallet is locked.")),
+        };
+        match wallet.sign_transaction(&raw, &prevouts) {
+            Ok(signed) => signed,
+            Err(message) => return Ok(error(message.to_string())),
+        }
+    };
+    let txid = xcoin_wallet_rust::transaction::transaction_txid(&signed)
+        .map(hex::encode)
+        .unwrap_or_default();
+    let signed_hex = hex::encode(signed);
+    let broadcast_result = tauri::async_runtime::spawn_blocking(move || {
+        let rpc = explorer(&broadcast_snapshot).map_err(|message| message.to_string())?;
+        rpc.call(
+            "sendrawtransaction",
+            &[json!(signed_hex)],
+            Duration::from_secs(60),
+        )
+        .map_err(|error| error.to_string())
+    })
+    .await;
+    match broadcast_result {
+        Ok(Ok(result)) => {
+            let broadcast_txid = result
+                .as_str()
+                .map(str::to_string)
+                .unwrap_or_else(|| txid.clone());
+            Ok(ok(json!({
+                "broadcast": true,
+                "txid": broadcast_txid,
+                "fee": fee.to_xid_string()
+            })))
+        }
+        Ok(Err(message)) => Ok(error(message)),
+        Err(_) => Ok(error("transaction broadcast task was interrupted")),
+    }
+}

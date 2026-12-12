@@ -1,0 +1,169 @@
+use std::collections::HashSet;
+use std::path::Path;
+
+use serde_json::Value;
+use xcoin_wallet_rust::{
+    ExplorerRpc, Satoshis, Utxo, WalletFormat, classify_maturity, detect_wallet_format,
+    xid_to_satoshis,
+};
+
+use crate::state::{AppState, DEFAULT_EXPLORER};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PendingUtxo {
+    pub(crate) txid: String,
+    pub(crate) vout: u32,
+    pub(crate) amount: Satoshis,
+    pub(crate) spent: bool,
+}
+
+pub(crate) fn wallet_format(path: &Path) -> String {
+    match detect_wallet_format(path) {
+        Ok(WalletFormat::Mmm1) => "mmm1".to_string(),
+        Ok(WalletFormat::Mmm2) => "mmm2".to_string(),
+        Ok(WalletFormat::Mmm3) => "mmm3".to_string(),
+        Ok(WalletFormat::Mmm4) => "mmm4".to_string(),
+        Ok(WalletFormat::Mmm5Card) => "mmm5-card".to_string(),
+        Ok(WalletFormat::PlainSeed) => "plain-seed".to_string(),
+        Ok(WalletFormat::Unknown) => "unknown".to_string(),
+        Err(_) => "missing".to_string(),
+    }
+}
+
+pub(crate) fn explorer(state: &AppState) -> Result<ExplorerRpc, String> {
+    ExplorerRpc::new(
+        state.settings["explorer"]
+            .as_str()
+            .unwrap_or(DEFAULT_EXPLORER),
+        state.settings["hrp"].as_str(),
+    )
+    .map_err(|error| error.to_string())
+}
+
+pub(crate) fn parse_utxo_amount(value: &Value) -> Result<Satoshis, String> {
+    if let Some(amount) = value.get("amount_sats").and_then(Value::as_u64) {
+        return Ok(Satoshis(amount));
+    }
+    if let Some(amount) = value.get("amount") {
+        if !amount.is_null() {
+            return parse_utxo_amount(amount);
+        }
+    }
+    if let Some(text) = value.as_str() {
+        return xid_to_satoshis(text).map_err(|error| error.to_string());
+    }
+    if let Some(number) = value.as_f64() {
+        let satoshis = (number * 100_000_000.0).round();
+        if satoshis >= 0.0 && satoshis <= u64::MAX as f64 {
+            return Ok(Satoshis(satoshis as u64));
+        }
+    }
+    if let Some(number) = value.as_u64() {
+        return Ok(Satoshis(number));
+    }
+    Err("UTXO amount is not a valid XID value".to_string())
+}
+
+pub(crate) fn parse_utxos(
+    state: &AppState,
+    address: &str,
+    kind: &str,
+) -> Result<(u32, Vec<Utxo>, Vec<PendingUtxo>), String> {
+    let rpc = explorer(state)?;
+    let out = rpc
+        .scan_address(address)
+        .map_err(|error| error.to_string())?;
+    let height = out.get("height").and_then(Value::as_u64).unwrap_or(0) as u32;
+    let mut utxos = Vec::new();
+    if let Some(items) = out.get("unspents").and_then(Value::as_array) {
+        for item in items {
+            let txid = item
+                .get("txid")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            let vout = item.get("vout").and_then(Value::as_u64).unwrap_or(0) as u32;
+            let amount = parse_utxo_amount(item)?;
+            utxos.push(Utxo {
+                txid,
+                vout,
+                amount,
+                script_pubkey: String::new(),
+                height: item
+                    .get("height")
+                    .and_then(Value::as_u64)
+                    .map(|value| value as u32),
+                confirmations: item
+                    .get("confirmations")
+                    .and_then(Value::as_u64)
+                    .map(|value| value as u32),
+                coinbase: item
+                    .get("coinbase")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                kind: Some(kind.to_string()),
+            });
+        }
+    }
+    let pending = parse_pending_utxos(&out);
+    Ok((height, utxos, pending))
+}
+
+pub(crate) fn all_utxos(
+    state: &AppState,
+) -> Result<(u32, Vec<Utxo>, Vec<Utxo>, Vec<PendingUtxo>), String> {
+    let public = state
+        .public_address
+        .as_ref()
+        .ok_or("The wallet is locked.")?;
+    let (height_a, utxos_a, pending_a) = parse_utxos(state, &public.two_leaf_address, "two_leaf")?;
+    let (height_b, utxos_b, pending_b) = parse_utxos(state, &public.carried_address, "carried")?;
+    let height = height_a.max(height_b);
+    let mut utxos = Vec::new();
+    let mut seen = HashSet::new();
+    for utxo in utxos_a.into_iter().chain(utxos_b) {
+        let key = format!("{}:{}", utxo.txid, utxo.vout);
+        if seen.insert(key) {
+            utxos.push(utxo);
+        }
+    }
+    let mut pending = pending_a;
+    pending.extend(pending_b);
+    let mut pending_seen = HashSet::new();
+    pending
+        .retain(|item| pending_seen.insert(format!("{}:{}:{}", item.txid, item.vout, item.spent)));
+
+    let pending_spent: HashSet<String> = pending
+        .iter()
+        .filter(|item| item.spent)
+        .map(|item| format!("{}:{}", item.txid, item.vout))
+        .collect();
+    utxos.retain(|utxo| !pending_spent.contains(&format!("{}:{}", utxo.txid, utxo.vout)));
+    let (mature, immature) = classify_maturity(&utxos, height);
+    Ok((height, mature, immature, pending))
+}
+
+pub(crate) fn parse_pending_utxos(out: &Value) -> Vec<PendingUtxo> {
+    let mut pending = Vec::new();
+    for (key, spent) in [("pending_received", false), ("pending_spent", true)] {
+        let Some(items) = out.get(key).and_then(Value::as_array) else {
+            continue;
+        };
+        for item in items {
+            let txid = item
+                .get("txid")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            let vout = item.get("vout").and_then(Value::as_u64).unwrap_or(0) as u32;
+            let amount = Satoshis(item.get("amount_sats").and_then(Value::as_u64).unwrap_or(0));
+            pending.push(PendingUtxo {
+                txid,
+                vout,
+                amount,
+                spent,
+            });
+        }
+    }
+    pending
+}

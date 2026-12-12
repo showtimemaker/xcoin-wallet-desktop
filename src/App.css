@@ -17,10 +17,37 @@
 
 :root {
   font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
-  color: #0b0b0b;
-  background: #f2f4ea;
+  color: var(--ink);
+  background: var(--page-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+:root,
+:root[data-theme="day"] {
+  --page-bg: #f2f4ea;
+  --surface-bg: #ffffff;
+  --surface-muted: #e3e8d3;
+  --surface-soft: #d3d6cb;
+  --ink: #0b0b0b;
+  --muted-ink: #4b5338;
+  --border: #0b0b0b;
+  --shadow: #0b0b0b;
+  --lime: #c7ff2e;
+  --lime-ink: #0b0b0b;
+}
+
+:root[data-theme="night"] {
+  --page-bg: #11140f;
+  --surface-bg: #1b2018;
+  --surface-muted: #272d22;
+  --surface-soft: #343a2d;
+  --ink: #edf1e6;
+  --muted-ink: #b8bfad;
+  --border: #dfe6d2;
+  --shadow: #070807;
+  --lime: #c7ff2e;
+  --lime-ink: #0b0b0b;
 }
 
 * {
@@ -37,6 +64,8 @@ body,
 body {
   min-width: 320px;
   overflow: hidden;
+  color: var(--ink);
+  background: var(--page-bg);
 }
 
 button,
@@ -46,9 +75,20 @@ select {
   font: inherit;
 }
 
-.font-display {
+.font-display,
+h1,
+h2,
+h3 {
   font-family: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
   text-transform: uppercase;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.balance-value,
+.overview-value {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .primaryButton,
@@ -57,27 +97,28 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 3px solid #0b0b0b;
-  background: #ffffff;
-  color: #0b0b0b;
+  border: 3px solid var(--border);
+  background: var(--surface-bg);
+  color: var(--ink);
   padding: 13px 16px;
   font-family: "IBM Plex Mono", Consolas, monospace;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  box-shadow: 4px 4px 0 #0b0b0b;
+  box-shadow: 4px 4px 0 var(--shadow);
   cursor: pointer;
 }
 
 .primaryButton {
-  background: #c7ff2e;
+  background: var(--lime);
+  color: var(--lime-ink);
 }
 
 .smallButton {
   padding: 8px 10px;
   font-size: 11px;
-  box-shadow: 3px 3px 0 #0b0b0b;
+  box-shadow: 3px 3px 0 var(--shadow);
 }
 
 .dangerButton {
@@ -89,8 +130,101 @@ select {
 .smallButton:disabled,
 .dangerButton:disabled {
   cursor: not-allowed;
-  background: #d3d6cb;
-  color: #7a7f6d;
-  border-color: #a8ad9a;
+  background: var(--surface-soft);
+  color: var(--muted-ink);
+  border-color: var(--muted-ink);
   box-shadow: none;
+}
+
+:root[data-theme="night"] [class~="bg-white"] {
+  background-color: var(--surface-bg) !important;
+  color: var(--ink);
+}
+
+:root[data-theme="night"] [class~="bg-[#f2f4ea]"] {
+  background-color: var(--page-bg) !important;
+  color: var(--ink);
+}
+
+:root[data-theme="night"] [class~="bg-[#e3e8d3]"] {
+  background-color: var(--surface-muted) !important;
+  color: var(--ink);
+}
+
+:root[data-theme="night"] [class~="bg-[#d3d6cb]"] {
+  background-color: var(--surface-soft) !important;
+  color: var(--muted-ink);
+}
+
+:root[data-theme="night"] [class~="text-[#0b0b0b]"] {
+  color: var(--ink);
+}
+
+:root[data-theme="night"] [class~="text-[#4b5338]"] {
+  color: var(--muted-ink);
+}
+
+:root[data-theme="night"] [class~="border-[#0b0b0b]"] {
+  border-color: var(--border) !important;
+}
+
+:root[data-theme="night"] [class~="border-b-0"] {
+  border-bottom-color: transparent;
+}
+
+:root[data-theme="night"] [class~="shadow-[6px_6px_0_#0b0b0b]"],
+:root[data-theme="night"] [class~="shadow-[4px_4px_0_#0b0b0b]"] {
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+
+:root[data-theme="night"] [class~="shadow-[4px_4px_0_#0b0b0b]"] {
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+:root[data-theme="night"] [class~="bg-[#c7ff2e]"][class~="text-[#0b0b0b]"] {
+  color: var(--lime-ink);
+}
+
+:root[data-theme="night"] [class~="bg-[#c7ff2e]"] {
+  color: var(--lime-ink);
+}
+
+.navItemInactive:hover {
+  background-color: var(--surface-muted);
+  color: var(--ink);
+}
+
+.look-preview {
+  width: 112px;
+  overflow: hidden;
+  border: 3px solid var(--border);
+  background: var(--surface-bg);
+  color: var(--ink);
+  padding: 8px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.look-preview-bar {
+  height: 16px;
+  margin-top: 8px;
+  border: 2px solid var(--border);
+  background: var(--lime);
+}
+
+.look-preview-night {
+  --page-bg: #11140f;
+  --surface-bg: #1b2018;
+  --ink: #edf1e6;
+  --border: #dfe6d2;
+  background: var(--surface-bg);
+  color: var(--ink);
+}
+
+.look-preview-active {
+  box-shadow: 3px 3px 0 var(--shadow);
+  opacity: 1;
 }
