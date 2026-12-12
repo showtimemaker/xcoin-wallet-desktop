@@ -19,20 +19,10 @@ export function Settings() {
   );
   const [seedPass, setSeedPass] = useState("");
   const [seed, setSeed] = useState("");
-  const [systemIsNight, setSystemIsNight] = useState(
-    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
-  );
 
   useEffect(() => {
     if (walletState) setSettings(walletState.settings);
   }, [walletState]);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const updateSystemTheme = () => setSystemIsNight(media.matches);
-    media.addEventListener("change", updateSystemTheme);
-    return () => media.removeEventListener("change", updateSystemTheme);
-  }, []);
 
   const setSetting = async (key: "theme" | "hrp" | "explorer", value: string) => {
     try {
@@ -68,15 +58,6 @@ export function Settings() {
     await walletApi.chooseFile();
     await refreshState();
   };
-
-  const resolvedTheme =
-    settings.theme === "system"
-      ? systemIsNight
-        ? "night"
-        : "day"
-      : settings.theme === "dark"
-        ? "night"
-        : "day";
 
   return (
     <>
