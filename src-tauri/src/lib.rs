@@ -33,15 +33,13 @@ use state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .enable_macos_default_menu(false)
         .manage(Mutex::new(AppState::new()))
         .plugin(tauri_plugin_opener::init());
 
     #[cfg(target_os = "macos")]
-    {
-        builder = builder.menu(|handle| build_macos_menu(handle));
-    }
+    let builder = builder.menu(|handle| build_macos_menu(handle));
 
     builder
         .invoke_handler(tauri::generate_handler![
