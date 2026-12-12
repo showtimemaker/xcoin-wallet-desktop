@@ -1,14 +1,114 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const workflow = readFileSync(path.join(process.cwd(), ".github/workflows/release.yml"), "utf8");
+const artifactScript = path.join(process.cwd(), "scripts", "prepare-release-artifacts.mjs");
 const stageScript = workflow.match(/- name: Stage Linux artifacts\n[\s\S]*?        run: \|\n((?:          .*\n)+)/)?.[1]
   .replace(/^          /gm, "")
   .replaceAll("${{ matrix.target }}", "test-target");
 let fixture: string;
+
+describe("release metadata", () => {
+  it("includes v in the release title and OS/architecture matrix metadata", () => {
+    expect(workflow).toContain("name: XCoin Wallet v${{ needs.prepare.outputs.version }}");
+    for (const arch of ["x64", "arm64"]) {
+      expect(workflow).toContain(`arch: ${arch}`);
+    }
+  });
+});
+
+describe("release artifact names", () => {
+  beforeEach(() => {
+    fixture = mkdtempSync(path.join(tmpdir(), "release-artifacts-"));
+  });
+
+  afterEach(() => {
+    rmSync(fixture, { recursive: true, force: true });
+  });
+
+  function createBundle(
+    target: string,
+    format: string,
+    fileName: string,
+  ) {
+    const directory = path.join(
+      fixture,
+      "src-tauri",
+      "target",
+      target,
+      "release",
+      "bundle",
+      format,
+    );
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(path.join(directory, fileName), format);
+  }
+
+  it("adds the version, OS, and architecture to macOS assets", () => {
+    const target = "aarch64-apple-darwin";
+    createBundle(target, "dmg", "XCoin.Wallet_0.1.0_aarch64.dmg");
+
+    execFileSync(
+      process.execPath,
+      [artifactScript, "macos", "arm64", "0.1.0", target],
+      { cwd: fixture, encoding: "utf8" },
+    );
+
+    const directory = path.join(fixture, "src-tauri", "target", target, "release", "bundle", "dmg");
+    expect(readdirSync(directory)).toEqual([
+      "XCoin-Wallet-v0.1.0-macOS-arm64.dmg",
+    ]);
+  });
+
+  it("adds the version, OS, and architecture to Windows assets", () => {
+    const target = "x86_64-pc-windows-msvc";
+    createBundle(target, "nsis", "XCoin_Wallet_0.1.0_x64-setup.exe");
+
+    execFileSync(
+      process.execPath,
+      [artifactScript, "windows", "x64", "0.1.0", target],
+      { cwd: fixture, encoding: "utf8" },
+    );
+
+    const directory = path.join(fixture, "src-tauri", "target", target, "release", "bundle", "nsis");
+    expect(readdirSync(directory)).toEqual([
+      "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe",
+    ]);
+  });
+
+  it("adds the version, OS, and architecture to Linux assets", () => {
+    const target = "x86_64-unknown-linux-gnu";
+    createBundle(target, "deb", "XCoin.Wallet_0.1.0_amd64.deb");
+    createBundle(target, "rpm", "XCoin.Wallet-0.1.0-1.x86_64.rpm");
+    createBundle(target, "appimage", "XCoin.Wallet_0.1.0_amd64.AppImage");
+
+    execFileSync(
+      process.execPath,
+      [artifactScript, "linux", "x64", "0.1.0", target],
+      { cwd: fixture, encoding: "utf8" },
+    );
+
+    for (const [format, fileName] of [
+      ["deb", "XCoin-Wallet-v0.1.0-Linux-x64.deb"],
+      ["rpm", "XCoin-Wallet-v0.1.0-Linux-x64.rpm"],
+      ["appimage", "XCoin-Wallet-v0.1.0-Linux-x64.AppImage"],
+    ]) {
+      const directory = path.join(
+        fixture,
+        "src-tauri",
+        "target",
+        target,
+        "release",
+        "bundle",
+        format,
+      );
+      expect(readdirSync(directory)).toEqual([fileName]);
+    }
+  });
+});
 
 describe("Linux release artifacts", () => {
   beforeEach(() => {

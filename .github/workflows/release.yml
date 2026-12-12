@@ -66,36 +66,42 @@ jobs:
         include:
           - name: macOS x64
             os: macos
+            arch: x64
             runner: macos-15-intel
             target: x86_64-apple-darwin
             bundles: dmg
             no_sign: false
           - name: macOS arm64
             os: macos
+            arch: arm64
             runner: macos-15
             target: aarch64-apple-darwin
             bundles: dmg
             no_sign: false
           - name: Windows x64
             os: windows
+            arch: x64
             runner: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis
             no_sign: true
           - name: Windows arm64
             os: windows
+            arch: arm64
             runner: windows-11-arm
             target: aarch64-pc-windows-msvc
             bundles: nsis
             no_sign: true
           - name: Linux x64
             os: linux
+            arch: x64
             runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             bundles: deb rpm appimage
             no_sign: false
           - name: Linux arm64
             os: linux
+            arch: arm64
             runner: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
             bundles: deb rpm appimage
@@ -194,6 +200,15 @@ jobs:
             ARGS+=(--no-sign)
           fi
           npm run tauri -- build "${ARGS[@]}"
+
+      - name: Normalize release artifact names
+        shell: bash
+        run: |
+          node scripts/prepare-release-artifacts.mjs \
+            "${{ matrix.os }}" \
+            "${{ matrix.arch }}" \
+            "${{ needs.prepare.outputs.version }}" \
+            "${{ matrix.target }}"
 
       - name: Upload macOS artifacts
         if: matrix.os == 'macos'
@@ -316,7 +331,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: XCoin Wallet ${{ needs.prepare.outputs.version }}
+          name: XCoin Wallet v${{ needs.prepare.outputs.version }}
           draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
           prerelease: ${{ needs.prepare.outputs.prerelease }}
           generate_release_notes: true
