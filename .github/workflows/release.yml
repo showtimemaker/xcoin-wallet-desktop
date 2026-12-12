@@ -213,15 +213,23 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Stage Linux artifacts
+        if: matrix.os == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/linux-packages"
+          cp src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb \
+            src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm \
+            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage \
+            "$RUNNER_TEMP/linux-packages/"
+
       - name: Upload Linux artifacts
         if: matrix.os == 'linux'
         uses: actions/upload-artifact@v4
         with:
           name: linux-${{ contains(matrix.target, 'aarch64') && 'arm64' || 'x64' }}-packages
-          path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
-            src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm
-            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+          path: ${{ runner.temp }}/linux-packages/*
           if-no-files-found: error
           retention-days: 14
 
