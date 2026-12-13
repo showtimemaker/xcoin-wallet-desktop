@@ -20,7 +20,11 @@ Linux releases are built from Ubuntu 22.04 packages and include:
 
 ### macOS release signing
 
-macOS DMGs must be Developer ID signed and notarized before publication.
+macOS DMGs may be released unsigned when Apple Developer credentials are not
+configured. The release workflow removes Tauri's ad-hoc signature and rebuilds
+the DMG so macOS displays the standard quarantine warning instead of an invalid
+bundle or "damaged" warning.
+
 Configure these repository secrets in **Settings > Secrets and variables >
 Actions**:
 
@@ -31,8 +35,8 @@ Actions**:
 - `APPLE_PASSWORD`: Apple app-specific password
 - `APPLE_TEAM_ID`: Apple Developer Team ID
 
-The release workflow will fail rather than publish an ad-hoc signed or
-unnotarized macOS application.
+When all signing and notarization secrets are available, the workflow publishes
+a Developer ID signed and notarized macOS application.
 
 Release assets use the format
 `XCoin-Wallet-v<version>-<OS>-<architecture>.<format>`, for example

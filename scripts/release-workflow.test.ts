@@ -19,17 +19,22 @@ describe("release metadata", () => {
     }
   });
 
-  it("requires Apple signing and notarization for macOS releases", () => {
-    expect(workflow).toContain("HAS_APPLE_SIGNING_IDENTITY:");
-    expect(workflow).toContain("HAS_APPLE_NOTARIZATION:");
-    expect(workflow).toContain("Require Apple signing and notarization credentials");
-    expect(workflow).toContain("Missing required GitHub Actions secrets");
+  it("uses unsigned macOS fallback when Apple credentials are incomplete", () => {
+    expect(workflow).toContain("Select macOS signing mode");
+    expect(workflow).toContain("publishing an unsigned, unnotarized DMG");
   });
 
-  it("rejects ad-hoc macOS signatures before publishing", () => {
-    expect(workflow).toContain("Verify macOS signature and notarization");
-    expect(workflow).toContain("Signature=adhoc");
-    expect(workflow).toContain("The macOS app is still ad-hoc signed");
+  it("removes ad-hoc signatures and rebuilds unsigned macOS DMGs", () => {
+    expect(workflow).toContain("Prepare macOS release artifact");
+    expect(workflow).toContain("codesign --remove-signature");
+    expect(workflow).toContain("hdiutil create");
+    expect(workflow).toContain("unsigned-XCoin-Wallet.dmg");
+  });
+
+  it("verifies notarized macOS apps when Apple credentials are complete", () => {
+    expect(workflow).toContain("HAS_APPLE_NOTARIZATION:");
+    expect(workflow).toContain("codesign --verify --deep --strict");
+    expect(workflow).toContain("spctl --assess --type execute");
   });
 });
 

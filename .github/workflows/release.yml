@@ -135,27 +135,15 @@ jobs:
           workspaces: src-tauri
           key: ${{ matrix.target }}
 
-      - name: Require Apple signing and notarization credentials
+      - name: Select macOS signing mode
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
-          missing=()
-          if [[ "$HAS_APPLE_CERTIFICATE" != "true" ]]; then
-            missing+=("APPLE_CERTIFICATE")
-          fi
-          if [[ "$HAS_APPLE_SIGNING_IDENTITY" != "true" ]]; then
-            missing+=("APPLE_SIGNING_IDENTITY")
-          fi
-          if [[ "$HAS_APPLE_NOTARIZATION" != "true" ]]; then
-            missing+=("APPLE_ID")
-            missing+=("APPLE_PASSWORD")
-            missing+=("APPLE_TEAM_ID")
-          fi
-          if [[ "$HAS_APPLE_CERTIFICATE" != "true" || "$HAS_APPLE_SIGNING_IDENTITY" != "true" || "$HAS_APPLE_NOTARIZATION" != "true" ]]; then
-            echo "Missing required GitHub Actions secrets for a signed and notarized macOS release: ${missing[*]}" >&2
-            echo "Configure them in repository Settings > Secrets and variables > Actions." >&2
-            exit 1
+          if [[ "$HAS_APPLE_CERTIFICATE" == "true" && "$HAS_APPLE_SIGNING_IDENTITY" == "true" && "$HAS_APPLE_NOTARIZATION" == "true" ]]; then
+            echo "Using Apple Developer ID signing and notarization."
+          else
+            echo "Apple signing secrets are not fully configured; publishing an unsigned, unnotarized DMG."
           fi
 
       - name: Install Linux build dependencies
@@ -221,42 +209,54 @@ jobs:
           ARGS=(--ci --target "${{ matrix.target }}" --bundles "${BUNDLE_ARGS[@]}")
           if [[ "${{ matrix.no_sign }}" == "true" ]]; then
             ARGS+=(--no-sign)
+          elif [[ "$RUNNER_OS" == "macOS" ]]; then
+            if [[ "$HAS_APPLE_CERTIFICATE" != "true" || "$HAS_APPLE_SIGNING_IDENTITY" != "true" ]]; then
+              ARGS+=(--no-sign)
+            fi
           fi
           npm run tauri -- build "${ARGS[@]}"
 
-      - name: Verify macOS signature and notarization
+      - name: Prepare macOS release artifact
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
-          dmg="$(find "src-tauri/target/${{ matrix.target }}/release/bundle/dmg" -name '*.dmg' -type f -print -quit)"
-          if [[ -z "$dmg" ]]; then
-            echo "No macOS DMG was produced" >&2
-            exit 1
-          fi
-
-          mount_point="$RUNNER_TEMP/xcoin-dmg-signature-check"
-          mkdir -p "$mount_point"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" "$dmg" >/dev/null
-          cleanup() {
-            hdiutil detach "$mount_point" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-
-          app="$(find "$mount_point" -maxdepth 1 -name '*.app' -type d -print -quit)"
+          app="$(find "src-tauri/target/${{ matrix.target }}/release/bundle/macos" -maxdepth 1 -name '*.app' -type d -print -quit)"
           if [[ -z "$app" ]]; then
-            echo "No app bundle was found in $dmg" >&2
+            echo "No macOS app bundle was produced" >&2
             exit 1
           fi
 
-          codesign --verify --deep --strict "$app"
-          signature="$(codesign --display --verbose=4 "$app" 2>&1)"
-          if grep -q 'Signature=adhoc' <<<"$signature"; then
-            echo "The macOS app is still ad-hoc signed; refusing to publish the DMG" >&2
-            exit 1
-          fi
+          if [[ "$HAS_APPLE_CERTIFICATE" == "true" && "$HAS_APPLE_SIGNING_IDENTITY" == "true" && "$HAS_APPLE_NOTARIZATION" == "true" ]]; then
+            codesign --verify --deep --strict "$app"
+            signature="$(codesign --display --verbose=4 "$app" 2>&1)"
+            if grep -q 'Signature=adhoc' <<<"$signature"; then
+              echo "The macOS app is still ad-hoc signed; refusing to publish the DMG" >&2
+              exit 1
+            fi
+            spctl --assess --type execute --verbose "$app"
+          else
+            codesign --remove-signature "$app"
+            signature="$(codesign --display --verbose=4 "$app" 2>&1 || true)"
+            if grep -Eq 'Signature=adhoc|TeamIdentifier=[^n]' <<<"$signature"; then
+              echo "Failed to remove the macOS app signature" >&2
+              exit 1
+            fi
 
-          spctl --assess --type execute --verbose "$app"
+            dmg_dir="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
+            mkdir -p "$dmg_dir"
+            shopt -s nullglob
+            old_dmgs=("$dmg_dir"/*.dmg)
+            if [[ "${#old_dmgs[@]}" -gt 0 ]]; then
+              rm -f -- "${old_dmgs[@]}"
+            fi
+            hdiutil create \
+              -volname "XCoin Wallet" \
+              -srcfolder "$app" \
+              -ov \
+              -format UDZO \
+              "$dmg_dir/unsigned-XCoin-Wallet.dmg"
+          fi
 
       - name: Normalize release artifact names
         shell: bash
