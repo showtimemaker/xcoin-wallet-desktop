@@ -29,6 +29,8 @@ describe("release metadata", () => {
     expect(workflow).toContain("bundles: app");
     expect(workflow).toContain("codesign --remove-signature");
     expect(workflow).toContain("hdiutil create");
+    expect(workflow).toContain("ln -s /Applications");
+    expect(workflow).toContain('-srcfolder "$dmg_staging"');
     expect(workflow).toContain("unsigned-XCoin-Wallet.dmg");
   });
 

@@ -243,10 +243,13 @@ jobs:
               exit 1
             fi
 
+            dmg_staging="$(mktemp -d "$RUNNER_TEMP/xcoin-dmg-staging.XXXXXX")"
+            cp -R "$app" "$dmg_staging/"
+            ln -s /Applications "$dmg_staging/Applications"
             dmg="$dmg_dir/signed-XCoin-Wallet.dmg"
             hdiutil create \
               -volname "XCoin Wallet" \
-              -srcfolder "$app" \
+              -srcfolder "$dmg_staging" \
               -ov \
               -format UDZO \
               "$dmg"
@@ -264,9 +267,12 @@ jobs:
               exit 1
             fi
 
+            dmg_staging="$(mktemp -d "$RUNNER_TEMP/xcoin-dmg-staging.XXXXXX")"
+            cp -R "$app" "$dmg_staging/"
+            ln -s /Applications "$dmg_staging/Applications"
             hdiutil create \
               -volname "XCoin Wallet" \
-              -srcfolder "$app" \
+              -srcfolder "$dmg_staging" \
               -ov \
               -format UDZO \
               "$dmg_dir/unsigned-XCoin-Wallet.dmg"
