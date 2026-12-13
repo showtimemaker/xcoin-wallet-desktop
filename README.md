@@ -20,11 +20,11 @@ Linux releases are built from Ubuntu 22.04 packages and include:
 
 ### macOS release signing
 
-macOS DMGs may be released unsigned when Apple Developer credentials are not
-configured. The release workflow removes Tauri's ad-hoc signature and rebuilds
-the DMG so macOS displays the standard quarantine warning instead of an invalid
-bundle or "damaged" warning. Each macOS DMG includes an `Applications` shortcut
-for drag-and-drop installation.
+macOS DMGs may be released with ad-hoc signatures when Apple Developer
+credentials are not configured. The release workflow deep-signs the app locally
+so macOS can launch it after normal user approval, instead of displaying an
+invalid bundle or "damaged" warning. Each macOS DMG includes an `Applications`
+shortcut for drag-and-drop installation.
 
 Configure these repository secrets in **Settings > Secrets and variables >
 Actions**:

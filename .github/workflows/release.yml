@@ -143,7 +143,7 @@ jobs:
           if [[ "$HAS_APPLE_CERTIFICATE" == "true" && "$HAS_APPLE_SIGNING_IDENTITY" == "true" && "$HAS_APPLE_NOTARIZATION" == "true" ]]; then
             echo "Using Apple Developer ID signing and notarization."
           else
-            echo "Apple signing secrets are not fully configured; publishing an unsigned, unnotarized DMG."
+            echo "Apple signing secrets are not fully configured; publishing an ad-hoc-signed, unnotarized DMG."
           fi
 
       - name: Install Linux build dependencies
@@ -260,12 +260,13 @@ jobs:
               --wait
             xcrun stapler staple "$dmg"
           else
-            codesign --remove-signature "$app"
+            codesign --force --deep --sign - "$app"
             signature="$(codesign --display --verbose=4 "$app" 2>&1 || true)"
-            if grep -Eq 'Signature=adhoc|TeamIdentifier=[^n]' <<<"$signature"; then
-              echo "Failed to remove the macOS app signature" >&2
+            if ! grep -q 'Signature=adhoc' <<<"$signature"; then
+              echo "Failed to create an ad-hoc signature for the macOS app" >&2
               exit 1
             fi
+            codesign --verify --deep --strict "$app"
 
             dmg_staging="$(mktemp -d "$RUNNER_TEMP/xcoin-dmg-staging.XXXXXX")"
             cp -R "$app" "$dmg_staging/"

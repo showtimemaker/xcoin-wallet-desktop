@@ -19,15 +19,15 @@ describe("release metadata", () => {
     }
   });
 
-  it("uses unsigned macOS fallback when Apple credentials are incomplete", () => {
+  it("uses ad-hoc macOS fallback when Apple credentials are incomplete", () => {
     expect(workflow).toContain("Select macOS signing mode");
-    expect(workflow).toContain("publishing an unsigned, unnotarized DMG");
+    expect(workflow).toContain("publishing an ad-hoc-signed, unnotarized DMG");
   });
 
-  it("removes ad-hoc signatures and rebuilds unsigned macOS DMGs", () => {
+  it("deep-signs ad-hoc macOS apps and rebuilds DMGs", () => {
     expect(workflow).toContain("Prepare macOS release artifact");
     expect(workflow).toContain("bundles: app");
-    expect(workflow).toContain("codesign --remove-signature");
+    expect(workflow).toContain("codesign --force --deep --sign -");
     expect(workflow).toContain("hdiutil create");
     expect(workflow).toContain("ln -s /Applications");
     expect(workflow).toContain('-srcfolder "$dmg_staging"');
