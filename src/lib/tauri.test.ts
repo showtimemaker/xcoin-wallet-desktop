@@ -2,8 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { paymentApi, walletApi } from "./tauri";
 
+const dialogMocks = vi.hoisted(() => ({
+  open: vi.fn(),
+  save: vi.fn(),
+}));
+
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
+}));
+
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: dialogMocks.open,
+  save: dialogMocks.save,
 }));
 
 const mockedInvoke = vi.mocked(invoke);
@@ -11,6 +21,8 @@ const mockedInvoke = vi.mocked(invoke);
 describe("walletApi", () => {
   beforeEach(() => {
     mockedInvoke.mockReset();
+    dialogMocks.open.mockReset();
+    dialogMocks.save.mockReset();
   });
 
   it("returns the successful value from a Tauri envelope", async () => {
@@ -43,6 +55,74 @@ describe("walletApi", () => {
     mockedInvoke.mockResolvedValue({ error: "Wallet is locked" });
 
     await expect(walletApi.getState()).rejects.toThrow("Wallet is locked");
+  });
+
+  it("returns null when wallet file selection is cancelled", async () => {
+    dialogMocks.open.mockResolvedValue(null);
+    mockedInvoke.mockResolvedValue({ ok: "/tmp/Documents" });
+
+    await expect(walletApi.chooseFile()).resolves.toBeNull();
+    expect(mockedInvoke).toHaveBeenCalledWith("wallet_choose_directory", {});
+    expect(dialogMocks.open).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: "/tmp/Documents" }),
+    );
+  });
+
+  it("returns the selected wallet file path", async () => {
+    dialogMocks.open.mockResolvedValue("/tmp/another.mmm");
+    mockedInvoke
+      .mockResolvedValueOnce({ ok: "/tmp/current-wallet" })
+      .mockResolvedValueOnce({
+        ok: {
+          theme: "system",
+          explorer: "https://superknet.com",
+          hrp: "xpa",
+          file: "/tmp/another.mmm",
+        },
+      });
+
+    await expect(walletApi.chooseFile()).resolves.toBe("/tmp/another.mmm");
+    expect(dialogMocks.open).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: "/tmp/current-wallet" }),
+    );
+    expect(mockedInvoke).toHaveBeenCalledWith("wallet_update_setting", {
+      key: "file",
+      value: "/tmp/another.mmm",
+    });
+  });
+
+  it("does nothing when the backup save dialog is cancelled", async () => {
+    mockedInvoke.mockResolvedValueOnce({
+      ok: "/tmp/wallet.backup.mmm",
+    });
+    dialogMocks.save.mockResolvedValue(null);
+
+    await expect(walletApi.backup()).resolves.toBeNull();
+    expect(dialogMocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        defaultPath: "/tmp/wallet.backup.mmm",
+        filters: [{ name: "XCoin wallet", extensions: ["mmm"] }],
+      }),
+    );
+    expect(mockedInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies the backup to the path chosen in the save dialog", async () => {
+    mockedInvoke
+      .mockResolvedValueOnce({
+        ok: "/tmp/wallet.backup.mmm",
+      })
+      .mockResolvedValueOnce({
+        ok: { backup: "/tmp/ChosenWallet.mmm" },
+      });
+    dialogMocks.save.mockResolvedValue("/tmp/ChosenWallet.mmm");
+
+    await expect(walletApi.backup()).resolves.toEqual({
+      backup: "/tmp/ChosenWallet.mmm",
+    });
+    expect(mockedInvoke).toHaveBeenCalledWith("wallet_backup", {
+      destination: "/tmp/ChosenWallet.mmm",
+    });
   });
 
   it("passes payment preview arguments to Tauri", async () => {

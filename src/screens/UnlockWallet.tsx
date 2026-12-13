@@ -31,9 +31,15 @@ export function UnlockWallet() {
   };
 
   const openAnother = async () => {
-    await walletApi.chooseFile();
-    const next = await refreshState();
-    setWalletState(next);
+    try {
+      const selected = await walletApi.chooseFile();
+      if (!selected) return;
+      const next = await refreshState();
+      setWalletState(next);
+      setScreen(next.unlocked ? "shell" : "unlock");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error), "error");
+    }
   };
 
   return (

@@ -22,9 +22,10 @@ pub(crate) use system::{
     system_open_url,
 };
 pub(crate) use wallet::{
-    wallet_backup, wallet_choose_file, wallet_create, wallet_get_balance, wallet_get_identity,
-    wallet_get_receive_address, wallet_get_state, wallet_list_coins, wallet_list_files,
-    wallet_lock, wallet_restore, wallet_reveal_seed, wallet_unlock, wallet_update_setting,
+    wallet_backup, wallet_backup_suggested_path, wallet_choose_directory, wallet_create,
+    wallet_get_balance, wallet_get_identity, wallet_get_receive_address, wallet_get_state,
+    wallet_list_coins, wallet_list_files, wallet_lock, wallet_restore, wallet_reveal_seed,
+    wallet_unlock, wallet_update_setting,
 };
 
 #[cfg(target_os = "macos")]
@@ -36,6 +37,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .enable_macos_default_menu(false)
         .manage(Mutex::new(AppState::new()))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
 
     #[cfg(target_os = "macos")]
@@ -46,7 +48,7 @@ pub fn run() {
             wallet_get_state,
             wallet_update_setting,
             wallet_list_files,
-            wallet_choose_file,
+            wallet_choose_directory,
             wallet_create,
             wallet_restore,
             wallet_unlock,
@@ -60,6 +62,7 @@ pub fn run() {
             payment_send,
             system_open_url,
             wallet_backup,
+            wallet_backup_suggested_path,
             card_create,
             card_test,
             card_status,

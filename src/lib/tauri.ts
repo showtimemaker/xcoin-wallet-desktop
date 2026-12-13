@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   BalanceData,
   CoinRow,
@@ -32,7 +33,22 @@ export const walletApi = {
   updateSetting: (key: WalletSettingKey, value: string) =>
     invokeCommand<WalletSettings>("wallet_update_setting", { key, value }),
   listFiles: () => invokeCommand<string[]>("wallet_list_files"),
-  chooseFile: () => invokeCommand<string>("wallet_choose_file"),
+  chooseFile: async (): Promise<string | null> => {
+    const defaultDirectory = await invokeCommand<string | null>("wallet_choose_directory");
+    const selected = await open({
+      title: "Open XCoin wallet file",
+      multiple: false,
+      directory: false,
+      defaultPath: defaultDirectory ?? undefined,
+      filters: [{ name: "XCoin wallet", extensions: ["mmm"] }],
+    });
+    if (!selected) return null;
+    await invokeCommand<WalletSettings>("wallet_update_setting", {
+      key: "file",
+      value: selected,
+    });
+    return selected;
+  },
   create: (passphrase: string) =>
     invokeCommand<{ file: string; seed: string }>("wallet_create", { passphrase }),
   restore: (seed: string, passphrase: string) =>
@@ -49,7 +65,16 @@ export const walletApi = {
     invokeCommand<BalanceData>("wallet_get_balance", { index }),
   listCoins: (index = 0) =>
     invokeCommand<CoinRow[]>("wallet_list_coins", { index }),
-  backup: () => invokeCommand<{ backup: string }>("wallet_backup"),
+  backup: async (): Promise<{ backup: string } | null> => {
+    const suggested = await invokeCommand<string>("wallet_backup_suggested_path");
+    const destination = await save({
+      title: "Save wallet backup",
+      defaultPath: suggested,
+      filters: [{ name: "XCoin wallet", extensions: ["mmm"] }],
+    });
+    if (!destination) return null;
+    return invokeCommand<{ backup: string }>("wallet_backup", { destination });
+  },
 };
 
 export const paymentApi = {

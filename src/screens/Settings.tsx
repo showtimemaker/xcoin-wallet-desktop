@@ -8,6 +8,7 @@ import type { WalletSettings } from "../types/wallet";
 export function Settings() {
   const walletState = useWalletStore((state) => state.walletState);
   const refreshState = useWalletStore((state) => state.refreshState);
+  const setScreen = useWalletStore((state) => state.setScreen);
   const notify = useWalletStore((state) => state.notify);
   const [settings, setSettings] = useState<WalletSettings>(
     walletState?.settings ?? {
@@ -48,6 +49,7 @@ export function Settings() {
   const backup = async () => {
     try {
       const result = await walletApi.backup();
+      if (!result) return;
       notify(`Backed up to ${result.backup}`, "ok");
     } catch (error) {
       notify(error instanceof Error ? error.message : String(error), "error");
@@ -55,8 +57,14 @@ export function Settings() {
   };
 
   const openAnother = async () => {
-    await walletApi.chooseFile();
-    await refreshState();
+    try {
+      const selected = await walletApi.chooseFile();
+      if (!selected) return;
+      const next = await refreshState();
+      setScreen(next.unlocked ? "shell" : "unlock");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error), "error");
+    }
   };
 
   return (

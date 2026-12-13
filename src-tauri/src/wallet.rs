@@ -74,6 +74,15 @@ pub(crate) fn wallet_update_setting(
     if key == "hrp" && !["xpa", "txa"].contains(&value.as_str()) {
         return error("network must be xpa (mainnet) or txa (testnet)");
     }
+    if key == "file" {
+        let path = std::path::Path::new(&value);
+        if !path.is_file() {
+            return error(format!("not a wallet file: {}", path.display()));
+        }
+        if path.extension().and_then(|extension| extension.to_str()) != Some("mmm") {
+            return error("choose a wallet file with the .mmm extension");
+        }
+    }
     if key == "theme" && !["system", "light", "dark"].contains(&value.as_str()) {
         return error("theme must be system, light or dark");
     }
@@ -103,8 +112,23 @@ pub(crate) fn wallet_list_files() -> Value {
 }
 
 #[tauri::command]
-pub(crate) fn wallet_choose_file(state: State<'_, Mutex<AppState>>) -> Value {
-    ok(json!(state.lock().unwrap().file().to_string_lossy()))
+pub(crate) fn wallet_choose_directory(state: State<'_, Mutex<AppState>>) -> Value {
+    let file_directory = state
+        .lock()
+        .unwrap()
+        .file()
+        .parent()
+        .map(|directory| directory.to_path_buf())
+        .filter(|directory| directory.is_dir());
+
+    let directory = file_directory
+        .or_else(dirs::document_dir)
+        .filter(|directory| directory.is_dir());
+
+    match directory {
+        Some(directory) => ok(json!(directory.to_string_lossy())),
+        None => ok(json!(null)),
+    }
 }
 
 #[tauri::command]
@@ -434,14 +458,18 @@ pub(crate) async fn wallet_list_coins(
 }
 
 #[tauri::command]
-pub(crate) fn wallet_backup(state: State<'_, Mutex<AppState>>) -> Value {
+pub(crate) fn wallet_backup_suggested_path(state: State<'_, Mutex<AppState>>) -> Value {
     let state = state.lock().unwrap();
     let source = state.file();
     let ext = source
         .extension()
         .and_then(|ext| ext.to_str())
         .unwrap_or("mmm");
-    let destination = default_wallet_dir().join(format!(
+    let directory = source
+        .parent()
+        .map(|directory| directory.to_path_buf())
+        .unwrap_or_else(default_wallet_dir);
+    let destination = directory.join(format!(
         "{}.backup.{}",
         source
             .file_stem()
@@ -449,6 +477,21 @@ pub(crate) fn wallet_backup(state: State<'_, Mutex<AppState>>) -> Value {
             .unwrap_or("wallet"),
         ext
     ));
+    ok(json!(destination.to_string_lossy()))
+}
+
+#[tauri::command]
+pub(crate) fn wallet_backup(state: State<'_, Mutex<AppState>>, destination: String) -> Value {
+    let state = state.lock().unwrap();
+    let source = state.file();
+    if !source.is_file() {
+        return error(format!("wallet file does not exist: {}", source.display()));
+    }
+
+    let mut destination = std::path::PathBuf::from(destination);
+    if destination.extension().and_then(|ext| ext.to_str()) != Some("mmm") {
+        destination.set_extension("mmm");
+    }
     if let Some(parent) = destination.parent() {
         if let Err(message) = fs::create_dir_all(parent) {
             return error(message);

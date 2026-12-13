@@ -10,7 +10,8 @@ export function Welcome() {
 
   const openAnother = async () => {
     try {
-      await walletApi.chooseFile();
+      const selected = await walletApi.chooseFile();
+      if (!selected) return;
       const next = await refreshState();
       setWalletState(next);
       setScreen(next.unlocked ? "shell" : "unlock");
