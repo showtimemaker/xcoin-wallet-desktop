@@ -10,6 +10,7 @@ use crate::state::{
     AppState, IDENTITY_INDEX, VERSION, default_wallet_dir, error, ok, save_settings,
     snapshot_app_state,
 };
+use crate::system::validate_external_http_url;
 
 pub(crate) fn pseudo_qr(address: &str) -> String {
     let mut modules = [[false; 29]; 29];
@@ -85,6 +86,11 @@ pub(crate) fn wallet_update_setting(
     }
     if key == "theme" && !["system", "light", "dark"].contains(&value.as_str()) {
         return error("theme must be system, light or dark");
+    }
+    if key == "explorer" {
+        if let Err(message) = validate_external_http_url(&value) {
+            return error(message);
+        }
     }
     if key == "file" || key == "hrp" {
         state.lock();

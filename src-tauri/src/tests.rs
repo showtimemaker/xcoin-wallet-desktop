@@ -7,6 +7,7 @@ use crate::forum::{
     validate_mine_different_login_url,
 };
 use crate::state::{AppState, IDENTITY_INDEX};
+use crate::system::validate_external_http_url;
 
 #[test]
 fn formats_minedifferent_challenge_message_exactly() {
@@ -32,6 +33,19 @@ fn validates_minedifferent_login_hosts() {
     );
     assert!(validate_mine_different_login_url("https://example.com/l/abc123").is_err());
     assert!(validate_mine_different_login_url("http://www.minedifferent.com/l/abc123").is_err());
+}
+
+#[test]
+fn validates_external_http_urls() {
+    assert_eq!(
+        validate_external_http_url("https://example.com/address/abc").unwrap(),
+        "https://example.com/address/abc"
+    );
+    assert!(validate_external_http_url("ftp://example.com/address").is_err());
+    assert!(validate_external_http_url("https://user:pass@example.com").is_err());
+    assert!(validate_external_http_url("https://example.com/path?a=1&b=2").is_ok());
+    assert!(validate_external_http_url(" https://example.com").is_err());
+    assert!(validate_external_http_url("https://example.com\ncalc.exe").is_err());
 }
 
 #[test]

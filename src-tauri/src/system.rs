@@ -7,30 +7,36 @@ use crate::state::{error, ok};
 
 #[tauri::command]
 pub(crate) fn system_open_url(url: String) -> Value {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return error("only web links open from the wallet");
-    }
     match open_external_url(&url) {
         Ok(_) => ok(json!(true)),
         Err(message) => error(message),
     }
 }
 
-pub(crate) fn open_external_url(url: &str) -> Result<(), String> {
-    let result = if cfg!(target_os = "macos") {
-        Command::new("open").arg(url).spawn()
-    } else if cfg!(target_os = "windows") {
-        Command::new("cmd")
-            .args(["/C", "start", ""])
-            .arg(url)
-            .spawn()
-    } else {
-        Command::new("xdg-open").arg(url).spawn()
-    };
-    match result {
-        Ok(_) => Ok(()),
-        Err(message) => Err(message.to_string()),
+pub(crate) fn validate_external_http_url(value: &str) -> Result<String, String> {
+    if value.trim() != value || value.chars().any(char::is_control) {
+        return Err(
+            "URL must not contain surrounding whitespace or control characters".to_string(),
+        );
     }
+
+    let url = reqwest::Url::parse(value).map_err(|_| "invalid web link".to_string())?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("only HTTP and HTTPS links can be opened".to_string());
+    }
+    if url.host_str().is_none() {
+        return Err("web link must include a host".to_string());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("web link must not contain credentials".to_string());
+    }
+
+    Ok(value.to_string())
+}
+
+pub(crate) fn open_external_url(url: &str) -> Result<(), String> {
+    let url = validate_external_http_url(url)?;
+    tauri_plugin_opener::open_url(url, None::<&str>).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
