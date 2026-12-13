@@ -2,6 +2,37 @@
 
 A cross-platform desktop wallet for securely managing Xcoin assets and transactions.
 
+> XCoin Wallet is available for macOS, Windows, and Linux.
+
+## Download
+
+Download the latest installer from the
+[GitHub Releases page](https://github.com/showtimemaker/xcoin-wallet-desktop/releases/latest).
+
+Choose the package that matches both the operating system and CPU architecture:
+
+| Platform | Architecture | Package |
+| --- | --- | --- |
+| macOS | Apple Silicon | `-macOS-arm64.dmg` |
+| macOS | Intel | `-macOS-x64.dmg` |
+| Windows | ARM64 | `-Windows-arm64-setup.exe` |
+| Windows | x64 | `-Windows-x64-setup.exe` |
+| Linux | x64 | `.deb`, `.rpm`, or `.AppImage` |
+| Linux | ARM64 | `.deb`, `.rpm`, or `.AppImage` |
+
+SHA-256 checksums are provided in `SHA256SUMS` on every release.
+
+### macOS installation
+
+1. Download the `macOS-arm64` or `macOS-x64` DMG.
+2. Open the DMG and drag **XCoin Wallet** into **Applications**.
+3. On first launch, right-click **XCoin Wallet** in Applications and choose
+   **Open**, then confirm.
+
+If Apple reports that it could not verify the application, right-click the app
+and choose **Open** again. This warning may occur for ad-hoc-signed builds that
+have not been notarized.
+
 ## Release builds
 
 The GitHub Actions release workflow builds and publishes XCoin Wallet for:
@@ -18,31 +49,33 @@ Linux releases are built from Ubuntu 22.04 packages and include:
 - `.rpm` for Fedora, RHEL, openSUSE, and other RPM-based distributions
 - `.AppImage` for distro-agnostic desktop use
 
-### macOS release signing
+Release asset names follow this format:
 
-macOS DMGs may be released with ad-hoc signatures when Apple Developer
-credentials are not configured. The release workflow deep-signs the app locally
-so macOS can launch it after normal user approval, instead of displaying an
-invalid bundle or "damaged" warning. Each macOS DMG includes an `Applications`
-shortcut for drag-and-drop installation.
+```text
+XCoin-Wallet-v<version>-<OS>-<architecture>.<format>
+```
 
-Configure these repository secrets in **Settings > Secrets and variables >
-Actions**:
+Examples:
 
-- `APPLE_CERTIFICATE`: base64-encoded `.p12` Developer ID Application certificate
-- `APPLE_CERTIFICATE_PASSWORD`: password used to export the `.p12`
-- `APPLE_SIGNING_IDENTITY`: signing identity from `security find-identity -v -p codesigning`
-- `APPLE_ID`: Apple developer account email
-- `APPLE_PASSWORD`: Apple app-specific password
-- `APPLE_TEAM_ID`: Apple Developer Team ID
+- `XCoin-Wallet-v0.1.0-macOS-arm64.dmg`
+- `XCoin-Wallet-v0.1.0-Windows-x64-setup.exe`
+- `XCoin-Wallet-v0.1.0-Linux-x64.AppImage`
 
-When all signing and notarization secrets are available, the workflow publishes
-a Developer ID signed and notarized macOS application.
+## Development
 
-Release assets use the format
-`XCoin-Wallet-v<version>-<OS>-<architecture>.<format>`, for example
-`XCoin-Wallet-v0.1.0-Linux-x64.AppImage`. Windows installers use
-`XCoin-Wallet-v<version>-Windows-<architecture>-setup.exe`.
+Install dependencies and start the Tauri development app:
+
+```bash
+npm ci
+npm run tauri dev
+```
+
+Run the test suite and frontend build:
+
+```bash
+npm test
+npm run build
+```
 
 ## License
 
