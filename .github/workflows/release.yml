@@ -71,14 +71,14 @@ jobs:
             arch: x64
             runner: macos-15-intel
             target: x86_64-apple-darwin
-            bundles: dmg
+            bundles: app
             no_sign: false
           - name: macOS arm64
             os: macos
             arch: arm64
             runner: macos-15
             target: aarch64-apple-darwin
-            bundles: dmg
+            bundles: app
             no_sign: false
           - name: Windows x64
             os: windows
@@ -227,6 +227,14 @@ jobs:
             exit 1
           fi
 
+          dmg_dir="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
+          mkdir -p "$dmg_dir"
+          shopt -s nullglob
+          old_dmgs=("$dmg_dir"/*.dmg)
+          if [[ "${#old_dmgs[@]}" -gt 0 ]]; then
+            rm -f -- "${old_dmgs[@]}"
+          fi
+
           if [[ "$HAS_APPLE_CERTIFICATE" == "true" && "$HAS_APPLE_SIGNING_IDENTITY" == "true" && "$HAS_APPLE_NOTARIZATION" == "true" ]]; then
             codesign --verify --deep --strict "$app"
             signature="$(codesign --display --verbose=4 "$app" 2>&1)"
@@ -234,7 +242,20 @@ jobs:
               echo "The macOS app is still ad-hoc signed; refusing to publish the DMG" >&2
               exit 1
             fi
-            spctl --assess --type execute --verbose "$app"
+
+            dmg="$dmg_dir/signed-XCoin-Wallet.dmg"
+            hdiutil create \
+              -volname "XCoin Wallet" \
+              -srcfolder "$app" \
+              -ov \
+              -format UDZO \
+              "$dmg"
+            xcrun notarytool submit "$dmg" \
+              --apple-id "$APPLE_ID" \
+              --password "$APPLE_PASSWORD" \
+              --team-id "$APPLE_TEAM_ID" \
+              --wait
+            xcrun stapler staple "$dmg"
           else
             codesign --remove-signature "$app"
             signature="$(codesign --display --verbose=4 "$app" 2>&1 || true)"
@@ -243,13 +264,6 @@ jobs:
               exit 1
             fi
 
-            dmg_dir="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
-            mkdir -p "$dmg_dir"
-            shopt -s nullglob
-            old_dmgs=("$dmg_dir"/*.dmg)
-            if [[ "${#old_dmgs[@]}" -gt 0 ]]; then
-              rm -f -- "${old_dmgs[@]}"
-            fi
             hdiutil create \
               -volname "XCoin Wallet" \
               -srcfolder "$app" \

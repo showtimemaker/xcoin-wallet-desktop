@@ -26,6 +26,7 @@ describe("release metadata", () => {
 
   it("removes ad-hoc signatures and rebuilds unsigned macOS DMGs", () => {
     expect(workflow).toContain("Prepare macOS release artifact");
+    expect(workflow).toContain("bundles: app");
     expect(workflow).toContain("codesign --remove-signature");
     expect(workflow).toContain("hdiutil create");
     expect(workflow).toContain("unsigned-XCoin-Wallet.dmg");
@@ -34,7 +35,8 @@ describe("release metadata", () => {
   it("verifies notarized macOS apps when Apple credentials are complete", () => {
     expect(workflow).toContain("HAS_APPLE_NOTARIZATION:");
     expect(workflow).toContain("codesign --verify --deep --strict");
-    expect(workflow).toContain("spctl --assess --type execute");
+    expect(workflow).toContain("xcrun notarytool submit");
+    expect(workflow).toContain("xcrun stapler staple");
   });
 });
 
