@@ -7,6 +7,7 @@ use xcoin_wallet_rust::{AccountIndex, DerivedAddress, Network, Wallet};
 pub(crate) const IDENTITY_INDEX: u128 = 99_999_999;
 pub(crate) const DEFAULT_EXPLORER: &str = "https://superknet.com";
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
+const SETTINGS_APP_ID: &str = "com.xcoin.wallet-desktop";
 
 pub(crate) struct AppState {
     pub(crate) settings: Value,
@@ -76,6 +77,16 @@ pub(crate) fn default_wallet_path() -> PathBuf {
 }
 
 pub(crate) fn settings_path() -> PathBuf {
+    default_settings_dir().join("gui-settings.json")
+}
+
+pub(crate) fn default_settings_dir() -> PathBuf {
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(SETTINGS_APP_ID)
+}
+
+fn legacy_settings_path() -> PathBuf {
     default_wallet_dir().join("gui-settings.json")
 }
 
@@ -90,11 +101,25 @@ pub(crate) fn default_settings() -> Value {
 
 pub(crate) fn load_settings() -> Value {
     let mut settings = default_settings();
+    let mut loaded = false;
     if let Ok(text) = fs::read_to_string(settings_path()) {
         if let Ok(saved) = serde_json::from_str::<Value>(&text) {
             if let (Some(base), Some(saved)) = (settings.as_object_mut(), saved.as_object()) {
                 for (key, value) in saved {
                     base.insert(key.clone(), value.clone());
+                }
+                loaded = true;
+            }
+        }
+    }
+    if !loaded {
+        if let Ok(text) = fs::read_to_string(legacy_settings_path()) {
+            if let Ok(saved) = serde_json::from_str::<Value>(&text) {
+                if let (Some(base), Some(saved)) = (settings.as_object_mut(), saved.as_object()) {
+                    for (key, value) in saved {
+                        base.insert(key.clone(), value.clone());
+                    }
+                    let _ = save_settings(&settings);
                 }
             }
         }
@@ -103,7 +128,7 @@ pub(crate) fn load_settings() -> Value {
 }
 
 pub(crate) fn save_settings(settings: &Value) -> Result<(), String> {
-    let dir = default_wallet_dir();
+    let dir = default_settings_dir();
     fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     fs::write(
         settings_path(),

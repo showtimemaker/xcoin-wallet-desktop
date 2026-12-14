@@ -8,9 +8,21 @@ use crate::forum::{
     mine_different_carry_message, mine_different_challenge_message,
     validate_mine_different_login_url,
 };
-use crate::state::{AppState, IDENTITY_INDEX};
+use crate::state::{AppState, IDENTITY_INDEX, default_settings_dir, settings_path};
 use crate::system::validate_external_http_url;
 use crate::wallet::next_available_wallet_path;
+
+#[test]
+fn gui_settings_use_the_user_data_directory() {
+    assert_eq!(
+        settings_path(),
+        default_settings_dir().join("gui-settings.json")
+    );
+    assert_eq!(
+        settings_path().parent(),
+        Some(default_settings_dir().as_path())
+    );
+}
 
 #[test]
 fn finds_next_available_restore_wallet_path() {
