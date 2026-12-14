@@ -1,4 +1,6 @@
 use serde_json::json;
+use std::fs;
+use std::time::{SystemTime, UNIX_EPOCH};
 use xcoin_wallet_rust::{AccountIndex, Network, Satoshis, Seed};
 
 use crate::chain::{explorer, parse_pending_utxos, parse_utxo_amount};
@@ -8,6 +10,37 @@ use crate::forum::{
 };
 use crate::state::{AppState, IDENTITY_INDEX};
 use crate::system::validate_external_http_url;
+use crate::wallet::next_available_wallet_path;
+
+#[test]
+fn finds_next_available_restore_wallet_path() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!("xcoin-wallet-path-{unique}"));
+    fs::create_dir_all(&directory).unwrap();
+
+    assert_eq!(
+        next_available_wallet_path(&directory),
+        directory.join("wallet.mmm")
+    );
+
+    fs::write(directory.join("wallet.mmm"), []).unwrap();
+    assert_eq!(
+        next_available_wallet_path(&directory),
+        directory.join("wallet0001.mmm")
+    );
+
+    fs::write(directory.join("wallet0001.mmm"), []).unwrap();
+    fs::write(directory.join("wallet0002.mmm"), []).unwrap();
+    assert_eq!(
+        next_available_wallet_path(&directory),
+        directory.join("wallet0003.mmm")
+    );
+
+    fs::remove_dir_all(directory).unwrap();
+}
 
 #[test]
 fn formats_minedifferent_challenge_message_exactly() {

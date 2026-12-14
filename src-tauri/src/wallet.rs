@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
@@ -11,6 +12,22 @@ use crate::state::{
     snapshot_app_state,
 };
 use crate::system::validate_external_http_url;
+
+pub(crate) fn next_available_wallet_path(directory: &Path) -> PathBuf {
+    let base = directory.join("wallet.mmm");
+    if !base.exists() {
+        return base;
+    }
+
+    let mut number = 1_u64;
+    loop {
+        let candidate = directory.join(format!("wallet{number:04}.mmm"));
+        if !candidate.exists() {
+            return candidate;
+        }
+        number += 1;
+    }
+}
 
 pub(crate) fn pseudo_qr(address: &str) -> String {
     let mut modules = [[false; 29]; 29];
@@ -196,10 +213,16 @@ pub(crate) fn wallet_restore(
         Err(message) => return error(message),
     };
     let mut state = state.lock().unwrap();
-    if let Some(path) = path {
-        state.settings["file"] = json!(path);
-    }
-    let file = state.file();
+    let file = if let Some(path) = path {
+        let file = PathBuf::from(path);
+        state.settings["file"] = json!(file.to_string_lossy());
+        file
+    } else {
+        let directory = default_wallet_dir();
+        let file = next_available_wallet_path(&directory);
+        state.settings["file"] = json!(file.to_string_lossy());
+        file
+    };
     if let Some(parent) = file.parent() {
         if let Err(message) = fs::create_dir_all(parent) {
             return error(message);
