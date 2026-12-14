@@ -59,7 +59,7 @@ export function Overview({ active }: { active: boolean }) {
       <section className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] border-[3px] border-[#0b0b0b] bg-white shadow-[6px_6px_0_#0b0b0b] max-[1000px]:grid-cols-1">
         <div className="balance-hero border-r-[3px] border-[#0b0b0b] bg-[#c7ff2e] p-6 max-[1000px]:border-r-0 max-[1000px]:border-b-[3px]">
           <span className="select-none inline-block bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Balance</span>
-          <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+          <div className="mt-4 grid min-w-0 gap-2">
             <b className="balance-value min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[92px] leading-[0.85] text-left font-display" title={balanceText}>{balanceText}</b>
             <span className="balance-value select-none font-mono text-[22px] font-bold">XID</span>
           </div>
