@@ -483,6 +483,11 @@ pub(crate) async fn wallet_list_coins(
             "spendable": false
         }));
     }
+    rows.sort_by(|left, right| {
+        let left_height = left.get("height").and_then(Value::as_u64).unwrap_or(0);
+        let right_height = right.get("height").and_then(Value::as_u64).unwrap_or(0);
+        right_height.cmp(&left_height)
+    });
     Ok(ok(json!(rows)))
 }
 
