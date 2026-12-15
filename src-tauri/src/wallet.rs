@@ -29,33 +29,17 @@ pub(crate) fn next_available_wallet_path(directory: &Path) -> PathBuf {
     }
 }
 
-pub(crate) fn pseudo_qr(address: &str) -> String {
-    let mut modules = [[false; 29]; 29];
-    for index in 0..29 {
-        modules[index][0] = true;
-        modules[0][index] = true;
-        modules[index][28] = true;
-        modules[28][index] = true;
-    }
-    for (index, byte) in address.as_bytes().iter().cycle().take(29 * 29).enumerate() {
-        let y = index / 29;
-        let x = index % 29;
-        modules[y][x] = (*byte + (index % 7) as u8).is_multiple_of(2);
-    }
-    let mut rects = String::new();
-    for y in 1..28 {
-        for x in 1..28 {
-            if modules[y][x] {
-                rects.push_str(&format!(
-                    "<rect x=\"{}\" y=\"{}\" width=\"1\" height=\"1\"/>",
-                    x, y
-                ));
-            }
-        }
-    }
-    format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 29 29\" shape-rendering=\"crispEdges\"><rect width=\"29\" height=\"29\" fill=\"#fff\"/><g fill=\"#0b0b0b\">{rects}</g></svg>"
-    )
+pub(crate) fn qr_svg(address: &str) -> String {
+    use qrcode::{QrCode, render::svg};
+    let code = QrCode::new(address.as_bytes())
+        .expect("receive address is too long to encode as a QR code");
+    code.render::<svg::Color>()
+        .dark_color(svg::Color("#0b0b0b"))
+        .light_color(svg::Color("#ffffff"))
+        // 静默区由页面纯白背景+内边距承担，SVG 内部不留白边，让码面更大
+        .quiet_zone(false)
+        .min_dimensions(232, 232)
+        .build()
 }
 
 #[tauri::command]
@@ -336,7 +320,7 @@ pub(crate) fn wallet_get_receive_address(state: State<'_, Mutex<AppState>>, inde
             "address": address.two_leaf_address,
             "carried_address": address.carried_address,
             "index": 0,
-            "qr": pseudo_qr(&address.two_leaf_address)
+            "qr": qr_svg(&address.two_leaf_address)
         })),
         None => error("The wallet is locked."),
     }

@@ -24,6 +24,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "6"
 hex = "0.4"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 xcoin-wallet-rust = { git = "https://github.com/showtimemaker/xcoin-wallet-rust.git", tag = "v1.0.1" }
 tauri-plugin-dialog = "2.5.0"

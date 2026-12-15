@@ -29,8 +29,8 @@ export function Receive({ active }: { active: boolean }) {
       {receive.error && !data && (
         <div className="border-[3px] border-[#d6262f] bg-white p-4 text-sm">{receive.error}</div>
       )}
-      <section className="grid grid-cols-[300px_minmax(0,1fr)] border-[3px] border-[#0b0b0b] bg-white shadow-[6px_6px_0_#0b0b0b] max-[1000px]:grid-cols-1">
-        <div className="grid place-items-center border-r-[3px] border-[#0b0b0b] bg-white p-6 max-[1000px]:border-r-0 max-[1000px]:border-b-[3px]" dangerouslySetInnerHTML={{ __html: data?.qr ?? "…" }} />
+      <section className="grid grid-cols-[320px_minmax(0,1fr)] border-[3px] border-[#0b0b0b] bg-white shadow-[6px_6px_0_#0b0b0b] max-[1000px]:grid-cols-1">
+        <div className="grid place-items-center border-r-[3px] border-[#0b0b0b] bg-white p-4 max-[1000px]:border-r-0 max-[1000px]:border-b-[3px] [&_svg]:h-auto [&_svg]:w-full [&_svg]:max-w-[320px]" dangerouslySetInnerHTML={{ __html: data?.qr ?? "…" }} />
         <div className="grid content-start gap-4 p-6">
           <span className="inline-block w-fit bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Your XID address</span>
           <p className="break-all font-mono text-sm">{data?.address ?? "…"}</p>
