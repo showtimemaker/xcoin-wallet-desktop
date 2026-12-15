@@ -19,9 +19,6 @@ export type WalletState = {
   identity_index: number;
   version: string;
   platform: string;
-  card_software: boolean;
-  seed_reveal: boolean | null;
-  selftest: string;
 };
 
 export type BalanceData = {

@@ -19,8 +19,7 @@ function App() {
     refreshState()
       .then((next) => {
         if (!mounted) return;
-        if (next.selftest !== "ok") setScreen("welcome");
-        else if (!next.exists) setScreen("welcome");
+        if (!next.exists) setScreen("welcome");
         else if (!next.unlocked) setScreen("unlock");
         else setScreen("shell");
       })

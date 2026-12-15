@@ -56,10 +56,7 @@ pub(crate) fn wallet_get_state(state: State<'_, Mutex<AppState>>) -> Value {
         "settings": state.settings,
         "identity_index": IDENTITY_INDEX,
         "version": VERSION,
-        "platform": std::env::consts::OS,
-        "card_software": false,
-        "seed_reveal": null,
-        "selftest": "ok"
+        "platform": std::env::consts::OS
     }))
 }
 

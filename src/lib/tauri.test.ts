@@ -41,9 +41,6 @@ describe("walletApi", () => {
       identity_index: 99_999_999,
       version: "2.0.0",
       platform: "test",
-      card_software: false,
-      seed_reveal: null,
-      selftest: "ok",
     };
     mockedInvoke.mockResolvedValue({ ok: state });
 
