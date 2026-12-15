@@ -10,7 +10,14 @@ export function Overview({ active }: { active: boolean }) {
   const notify = useWalletStore((state) => state.notify);
 
   useEffect(() => {
-    if (active) void refreshOverview();
+    if (!active) return;
+
+    void refreshOverview();
+    const interval = window.setInterval(() => {
+      void refreshOverview();
+    }, 60_000);
+
+    return () => window.clearInterval(interval);
   }, [active, refreshOverview]);
 
   const copy = async (text: string) => {
