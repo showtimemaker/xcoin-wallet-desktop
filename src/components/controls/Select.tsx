@@ -17,7 +17,7 @@ export function Select({
   return (
     <div className="relative w-fit max-w-full">
       <select
-        className={`min-h-[46px] min-w-[180px] max-w-full w-fit appearance-none border-[3px] border-[var(--border)] bg-[var(--surface-muted)] py-[9px] pr-[46px] pl-[14px] font-mono text-[13px] font-semibold text-[var(--ink)] [field-sizing:content] focus:outline-none disabled:cursor-not-allowed disabled:border-[var(--muted-ink)] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted-ink)] disabled:opacity-70${className ? ` ${className}` : ""}`}
+        className={`min-h-[46px] min-w-[180px] max-w-full w-fit appearance-none border-[3px] border-[var(--border)] bg-[var(--surface-muted)] py-[9px] pr-[46px] pl-[14px] font-mono text-[13px] font-semibold text-[var(--ink)] shadow-[3px_3px_0_var(--shadow)] [field-sizing:content] focus:outline-none disabled:cursor-not-allowed disabled:border-[var(--muted-ink)] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted-ink)] disabled:opacity-70 disabled:shadow-none${className ? ` ${className}` : ""}`}
         {...props}
       >
         {options.map((option) => (

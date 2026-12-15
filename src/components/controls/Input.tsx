@@ -14,7 +14,7 @@ export function Input({
 }: InputProps) {
   return (
     <input
-      className={`w-full border-[3px] border-[var(--border)] bg-[var(--surface-bg)] px-3 py-3 font-mono text-[var(--ink)] caret-[var(--ink)] focus:outline-none aria-invalid:border-[#d6262f]${className ? ` ${className}` : ""}`}
+      className={`w-full border-[3px] border-[var(--border)] bg-[var(--surface-bg)] px-3 py-3 font-mono text-[var(--ink)] caret-[var(--ink)] shadow-[3px_3px_0_var(--shadow)] focus:outline-none aria-invalid:border-[#d6262f] disabled:shadow-none${className ? ` ${className}` : ""}`}
       {...props}
     />
   );

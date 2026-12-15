@@ -19,7 +19,7 @@ export function Checkbox({
         className={`peer sr-only${className ? ` ${className}` : ""}`}
         {...props}
       />
-      <span className="grid size-[22px] shrink-0 place-content-center border-[3px] border-[var(--border)] bg-[var(--surface-bg)] peer-checked:border-[var(--lime)] peer-checked:bg-[var(--lime)] peer-checked:[&>svg]:opacity-100 peer-focus-visible:outline-[3px] peer-focus-visible:outline-[var(--lime)] peer-focus-visible:outline-offset-[3px] peer-disabled:cursor-not-allowed peer-disabled:border-[var(--muted-ink)] peer-disabled:bg-[var(--surface-soft)] peer-disabled:opacity-70">
+      <span className="grid size-[22px] shrink-0 place-content-center border-[3px] border-[var(--border)] bg-[var(--surface-bg)] shadow-[3px_3px_0_var(--shadow)] peer-checked:border-[var(--lime)] peer-checked:bg-[var(--lime)] peer-checked:[&>svg]:opacity-100 peer-focus-visible:outline-[3px] peer-focus-visible:outline-[var(--lime)] peer-focus-visible:outline-offset-[3px] peer-disabled:cursor-not-allowed peer-disabled:border-[var(--muted-ink)] peer-disabled:bg-[var(--surface-soft)] peer-disabled:shadow-none peer-disabled:opacity-70">
         <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 opacity-0">
           <path
             d="M3 8l3 3 7-7"

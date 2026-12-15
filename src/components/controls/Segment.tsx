@@ -8,7 +8,7 @@ export function Segment({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="inline-flex border-[3px] border-[#0b0b0b]">
+    <div className="inline-flex border-[3px] border-[var(--border)] shadow-[3px_3px_0_var(--shadow)]">
       {options.map(([key, label]) => (
         <button
           key={key}
