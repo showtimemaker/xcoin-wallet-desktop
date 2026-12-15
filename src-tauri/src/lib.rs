@@ -38,7 +38,8 @@ pub fn run() {
         .enable_macos_default_menu(false)
         .manage(Mutex::new(AppState::new()))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init());
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init());
 
     #[cfg(target_os = "macos")]
     let builder = builder.menu(|handle| build_macos_menu(handle));

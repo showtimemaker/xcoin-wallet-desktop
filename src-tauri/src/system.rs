@@ -1,6 +1,3 @@
-use std::io::Write;
-use std::process::Command;
-
 use serde_json::{Value, json};
 
 use crate::state::{error, ok};
@@ -70,25 +67,10 @@ pub(crate) fn card_reset() -> Value {
 }
 
 #[tauri::command]
-pub(crate) fn system_copy_text(text: String) -> Value {
-    if cfg!(target_os = "macos") {
-        let mut child = match Command::new("pbcopy")
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-        {
-            Ok(child) => child,
-            Err(message) => return error(message),
-        };
-        if let Some(mut stdin) = child.stdin.take() {
-            if let Err(message) = stdin.write_all(text.as_bytes()) {
-                return error(message);
-            }
-        }
-        return match child.wait() {
-            Ok(status) if status.success() => ok(json!(true)),
-            Ok(_) => error("could not copy text"),
-            Err(message) => error(message),
-        };
+pub(crate) fn system_copy_text(app: tauri::AppHandle, text: String) -> Value {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    match app.clipboard().write_text(text) {
+        Ok(_) => ok(json!(true)),
+        Err(message) => error(message),
     }
-    error("clipboard copy is only implemented for macOS in this build")
 }
