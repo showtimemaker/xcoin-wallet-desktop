@@ -145,10 +145,15 @@ pub(crate) fn wallet_create(
         return error("use a passphrase of at least 8 characters");
     }
     let mut state = state.lock().unwrap();
-    if let Some(path) = path {
+    let file = if let Some(path) = path {
         state.settings["file"] = json!(path);
-    }
-    let file = state.file();
+        state.file()
+    } else {
+        let directory = default_wallet_dir();
+        let file = next_available_wallet_path(&directory);
+        state.settings["file"] = json!(file.to_string_lossy());
+        file
+    };
     if let Some(parent) = file.parent() {
         if let Err(message) = fs::create_dir_all(parent) {
             return error(message);
