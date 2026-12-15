@@ -23,8 +23,7 @@ pub(crate) fn validate_send_input(
     if destination.chars().any(char::is_control) {
         return Err("address contains invalid characters".to_string());
     }
-    address_to_script_pubkey(destination, network)
-        .map_err(|error| error.to_string())?;
+    address_to_script_pubkey(destination, network).map_err(|error| error.to_string())?;
 
     if amount_text.trim() != amount_text {
         return Err("amount must not contain surrounding whitespace".to_string());
