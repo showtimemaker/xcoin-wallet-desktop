@@ -75,6 +75,128 @@ select {
   font: inherit;
 }
 
+.themeSelectWrap {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.themeSelectWrap::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 16px;
+  width: 8px;
+  height: 8px;
+  border-right: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.themeSelect {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 180px;
+  min-height: 46px;
+  field-sizing: content;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 3px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink);
+  padding: 9px 46px 9px 14px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 4px 4px 0 var(--shadow);
+  cursor: pointer;
+  transition: background-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.themeSelect:hover {
+  background: var(--surface-soft);
+}
+
+.themeSelect:disabled {
+  cursor: not-allowed;
+  border-color: var(--muted-ink);
+  background: var(--surface-soft);
+  color: var(--muted-ink);
+  box-shadow: none;
+  opacity: 0.72;
+}
+
+.themeSelect:disabled:hover {
+  background: var(--surface-soft);
+}
+
+.themeSelect:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 3px;
+}
+
+.themeSelect option {
+  background: var(--surface-bg);
+  color: var(--ink);
+}
+
+.themeCheckLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.themeCheckbox {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  margin-top: 0;
+  border: 3px solid var(--border);
+  background: var(--surface-bg);
+  box-shadow: 2px 2px 0 var(--shadow);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.themeCheckbox:checked {
+  border-color: var(--lime);
+  background: var(--lime);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='%230b0b0b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.themeCheckbox:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 3px;
+}
+
+.themeCheckbox:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+.themeCheckbox:disabled {
+  cursor: not-allowed;
+  border-color: var(--muted-ink);
+  background: var(--surface-soft);
+  background-image: none;
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+.themeCheckText {
+  min-width: 0;
+  line-height: 1.45;
+  user-select: none;
+}
+
 input[aria-invalid="true"],
 textarea[aria-invalid="true"] {
   border-color: #d6262f;

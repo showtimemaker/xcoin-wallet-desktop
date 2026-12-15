@@ -17,16 +17,27 @@ export function Settings() {
       explorer: "",
       hrp: "xpa",
       file: "",
+      auto_lock_minutes: 0,
+      lock_on_background: true,
     },
   );
   const [seedPass, setSeedPass] = useState("");
   const [seed, setSeed] = useState("");
 
   useEffect(() => {
-    if (walletState) setSettings(walletState.settings);
+    if (walletState) {
+      setSettings({
+        ...walletState.settings,
+        auto_lock_minutes: walletState.settings.auto_lock_minutes ?? 0,
+        lock_on_background: walletState.settings.lock_on_background ?? true,
+      });
+    }
   }, [walletState]);
 
-  const setSetting = async (key: "theme" | "hrp" | "explorer", value: string) => {
+  const setSetting = async (
+    key: "theme" | "hrp" | "explorer" | "auto_lock_minutes" | "lock_on_background",
+    value: string,
+  ) => {
     try {
       const next = await walletApi.updateSetting(key, value);
       setSettings(next);
@@ -83,6 +94,46 @@ export function Settings() {
         </SettingRow>
         <SettingRow title="Network">
           <Segment options={[["xpa", "Mainnet"], ["txa", "Testnet"]]} value={settings.hrp} onChange={(value) => setSetting("hrp", value)} />
+        </SettingRow>
+        <SettingRow title="Auto-lock">
+          <div className="grid gap-4">
+            <label className="grid gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">
+                Lock after inactivity
+              </span>
+              <div className="themeSelectWrap">
+                <select
+                  name="auto-lock-minutes"
+                  value={settings.auto_lock_minutes}
+                  onChange={(event) => setSetting("auto_lock_minutes", event.target.value)}
+                  className="themeSelect"
+                  disabled={settings.lock_on_background}
+                  aria-describedby={settings.lock_on_background ? "background-lock-active" : undefined}
+                >
+                  <option value="0">No auto-lock</option>
+                  {[1, 2, 3, 4, 5, 10, 15, 20, 30, 60, 120].map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {minutes === 60 ? "60 minutes (1 hour)" : minutes === 120 ? "120 minutes (2 hours)" : `${minutes} minutes`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </label>
+            <label className="themeCheckLabel">
+              <input
+                type="checkbox"
+                name="lock-on-background"
+                checked={settings.lock_on_background}
+                onChange={(event) =>
+                  setSetting("lock_on_background", event.target.checked ? "true" : "false")
+                }
+                className="themeCheckbox"
+              />
+              <span id="background-lock-active" className="themeCheckText">
+                Lock when the app is not in the foreground
+              </span>
+            </label>
+          </div>
         </SettingRow>
         <SettingRow title="Explorer">
           <form className="grid gap-3" onSubmit={(event) => {

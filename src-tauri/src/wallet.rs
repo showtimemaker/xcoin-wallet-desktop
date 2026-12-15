@@ -51,6 +51,25 @@ pub(crate) fn validate_seed_hex(seed: &str) -> Result<String, String> {
     Ok(normalized)
 }
 
+pub(crate) fn validate_auto_lock_minutes(value: &str) -> Result<u32, String> {
+    const ALLOWED: [u32; 12] = [0, 1, 2, 3, 4, 5, 10, 15, 20, 30, 60, 120];
+    let minutes = value
+        .parse::<u32>()
+        .map_err(|_| "invalid inactivity lock time".to_string())?;
+    if !ALLOWED.contains(&minutes) {
+        return Err("invalid inactivity lock time".to_string());
+    }
+    Ok(minutes)
+}
+
+pub(crate) fn validate_lock_on_background(value: &str) -> Result<bool, String> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err("background lock setting must be true or false".to_string()),
+    }
+}
+
 pub(crate) fn next_available_wallet_path(directory: &Path, prefix: &str) -> PathBuf {
     let base = directory.join(format!("{prefix}.mmm"));
     if !base.exists() {
@@ -112,7 +131,16 @@ pub(crate) fn wallet_update_setting(
     value: String,
 ) -> Value {
     let mut state = state.lock().unwrap();
-    if !["theme", "explorer", "hrp", "file"].contains(&key.as_str()) {
+    if ![
+        "theme",
+        "explorer",
+        "hrp",
+        "file",
+        "auto_lock_minutes",
+        "lock_on_background",
+    ]
+    .contains(&key.as_str())
+    {
         return error(format!("unknown setting {key}"));
     }
     if key == "hrp" && !["xpa", "txa"].contains(&value.as_str()) {
@@ -130,15 +158,29 @@ pub(crate) fn wallet_update_setting(
     if key == "theme" && !["system", "light", "dark"].contains(&value.as_str()) {
         return error("theme must be system, light or dark");
     }
+    if key == "auto_lock_minutes" {
+        match validate_auto_lock_minutes(&value) {
+            Ok(minutes) => state.settings[key.as_str()] = json!(minutes),
+            Err(message) => return error(message),
+        }
+    }
+    if key == "lock_on_background" {
+        match validate_lock_on_background(&value) {
+            Ok(enabled) => state.settings[key.as_str()] = json!(enabled),
+            Err(message) => return error(message),
+        }
+    }
     if key == "explorer" {
         if let Err(message) = validate_external_http_url(&value) {
             return error(message);
         }
+        state.settings[key.as_str()] = json!(value);
+    } else if key != "auto_lock_minutes" && key != "lock_on_background" {
+        state.settings[key.as_str()] = json!(value);
     }
     if key == "file" || key == "hrp" {
         state.lock();
     }
-    state.settings[key] = json!(value);
     match save_settings(&state.settings) {
         Ok(_) => ok(state.settings.clone()),
         Err(message) => error(message),

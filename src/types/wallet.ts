@@ -7,6 +7,8 @@ export type WalletSettings = {
   explorer: string;
   hrp: "xpa" | "txa";
   file: string;
+  auto_lock_minutes: number;
+  lock_on_background: boolean;
 };
 
 export type WalletState = {

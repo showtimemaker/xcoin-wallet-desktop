@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useRef } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { XidMark } from "./UI";
 import { useWalletStore } from "../store/walletStore";
 import { Overview } from "../screens/Overview";
@@ -22,6 +24,87 @@ export function WalletShell() {
   const view = useWalletStore((state) => state.view);
   const setView = useWalletStore((state) => state.setView);
   const lock = useWalletStore((state) => state.lock);
+  const inactivityTimer = useRef<number | undefined>(undefined);
+  const locking = useRef(false);
+
+  const lockWallet = useCallback(async () => {
+    if (locking.current) return;
+    locking.current = true;
+    try {
+      await lock();
+    } finally {
+      locking.current = false;
+    }
+  }, [lock]);
+
+  useEffect(() => {
+    const minutes = walletState?.settings.auto_lock_minutes ?? 0;
+    if (minutes <= 0) return;
+
+    const resetTimer = () => {
+      if (inactivityTimer.current !== undefined) {
+        window.clearTimeout(inactivityTimer.current);
+      }
+      inactivityTimer.current = window.setTimeout(() => {
+        void lockWallet();
+      }, minutes * 60_000);
+    };
+
+    const activityEvents = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
+    for (const eventName of activityEvents) {
+      window.addEventListener(eventName, resetTimer, { passive: true });
+    }
+    resetTimer();
+
+    return () => {
+      if (inactivityTimer.current !== undefined) {
+        window.clearTimeout(inactivityTimer.current);
+        inactivityTimer.current = undefined;
+      }
+      for (const eventName of activityEvents) {
+        window.removeEventListener(eventName, resetTimer);
+      }
+    };
+  }, [walletState?.settings.auto_lock_minutes, lockWallet]);
+
+  useEffect(() => {
+    if (!(walletState?.settings.lock_on_background ?? false)) return;
+
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    const isTauri = Boolean(
+      (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__,
+    );
+
+    if (isTauri) {
+      void getCurrentWindow()
+        .onFocusChanged(({ payload: focused }) => {
+          if (!focused) void lockWallet();
+        })
+        .then((nextUnlisten) => {
+          if (disposed) nextUnlisten();
+          else unlisten = nextUnlisten;
+        })
+        .catch(() => undefined);
+    } else {
+      const handleBlur = () => void lockWallet();
+      const handleVisibility = () => {
+        if (document.visibilityState === "hidden") void lockWallet();
+      };
+      window.addEventListener("blur", handleBlur);
+      document.addEventListener("visibilitychange", handleVisibility);
+
+      return () => {
+        window.removeEventListener("blur", handleBlur);
+        document.removeEventListener("visibilitychange", handleVisibility);
+      };
+    }
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [walletState?.settings.lock_on_background, lockWallet]);
 
   if (!walletState) return null;
 

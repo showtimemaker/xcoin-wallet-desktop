@@ -93,9 +93,9 @@ export function CreateWallet() {
               validator={(value) => validateSeedGroup(value, groups[ask[1]])}
             />
           </div>
-          <label className="flex items-start gap-2">
-            <input type="checkbox" name="ok" required className="mt-1 h-5 w-5" />
-            <span>I wrote the seed down offline and understand nobody can recover it for me.</span>
+          <label className="themeCheckLabel">
+            <input type="checkbox" name="ok" required className="themeCheckbox" />
+            <span className="themeCheckText">I wrote the seed down offline and understand nobody can recover it for me.</span>
           </label>
           <button className="primaryButton justify-self-start" type="submit">Open my wallet →</button>
         </form>

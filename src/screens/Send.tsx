@@ -133,16 +133,16 @@ export function Send() {
                   ))}
                 </dl>
                 <div className="grid gap-3 p-5">
-                  <label className="flex items-start gap-2">
+                  <label className="themeCheckLabel">
                     <input
                       type="checkbox"
                       required
                       checked={sure}
                       disabled={busy}
                       onChange={(event) => setSure(event.target.checked)}
-                      className="mt-1 h-5 w-5 disabled:cursor-not-allowed"
+                      className="themeCheckbox"
                     />
-                    <span>Send {values.amount} XID to this address. Sent XID cannot be called back.</span>
+                    <span className="themeCheckText">Send {values.amount} XID to this address. Sent XID cannot be called back.</span>
                   </label>
                   <button className="dangerButton justify-self-start" disabled={!sure || busy} onClick={sendNow}>
                     {busy ? "Signing and sending…" : "Send now"}

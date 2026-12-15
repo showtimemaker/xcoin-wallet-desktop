@@ -26,7 +26,13 @@ async function invokeCommand<T>(
   return response.ok as T;
 }
 
-export type WalletSettingKey = "theme" | "explorer" | "hrp" | "file";
+export type WalletSettingKey =
+  | "theme"
+  | "explorer"
+  | "hrp"
+  | "file"
+  | "auto_lock_minutes"
+  | "lock_on_background";
 
 export const walletApi = {
   getState: () => invokeCommand<WalletState>("wallet_get_state"),

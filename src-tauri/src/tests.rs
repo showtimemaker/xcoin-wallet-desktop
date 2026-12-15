@@ -8,10 +8,13 @@ use crate::forum::{
     mine_different_carry_message, mine_different_challenge_message,
     validate_mine_different_login_url,
 };
-use crate::state::{AppState, IDENTITY_INDEX, default_settings_dir, settings_path};
+use crate::state::{
+    AppState, IDENTITY_INDEX, default_settings, default_settings_dir, settings_path,
+};
 use crate::system::validate_external_http_url;
 use crate::wallet::{
-    next_available_wallet_path, signed_xid_string, validate_passphrase, validate_seed_hex,
+    next_available_wallet_path, signed_xid_string, validate_auto_lock_minutes,
+    validate_lock_on_background, validate_passphrase, validate_seed_hex,
     validate_unlock_passphrase, wallet_path_prefix,
 };
 
@@ -25,6 +28,13 @@ fn gui_settings_use_the_user_data_directory() {
         settings_path().parent(),
         Some(default_settings_dir().as_path())
     );
+}
+
+#[test]
+fn gui_settings_include_safe_auto_lock_defaults() {
+    let settings = default_settings();
+    assert_eq!(settings["auto_lock_minutes"], 0);
+    assert_eq!(settings["lock_on_background"], true);
 }
 
 #[test]
@@ -141,6 +151,21 @@ fn validates_and_normalizes_restore_seeds() {
     );
     assert!(validate_seed_hex(&"a".repeat(63)).is_err());
     assert!(validate_seed_hex(&"g".repeat(64)).is_err());
+}
+
+#[test]
+fn validates_auto_lock_settings() {
+    for minutes in [0, 1, 2, 3, 4, 5, 10, 15, 20, 30, 60, 120] {
+        assert_eq!(
+            validate_auto_lock_minutes(&minutes.to_string()).unwrap(),
+            minutes
+        );
+    }
+    assert!(validate_auto_lock_minutes("6").is_err());
+    assert!(validate_auto_lock_minutes("-1").is_err());
+    assert_eq!(validate_lock_on_background("true").unwrap(), true);
+    assert_eq!(validate_lock_on_background("false").unwrap(), false);
+    assert!(validate_lock_on_background("yes").is_err());
 }
 
 #[test]

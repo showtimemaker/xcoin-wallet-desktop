@@ -37,6 +37,8 @@ describe("walletApi", () => {
         explorer: "https://superknet.com",
         hrp: "xpa",
         file: "/tmp/wallet.mmm",
+        auto_lock_minutes: 0,
+        lock_on_background: true,
       },
       identity_index: 99_999_999,
       version: "2.0.0",
@@ -52,6 +54,33 @@ describe("walletApi", () => {
     mockedInvoke.mockResolvedValue({ error: "Wallet is locked" });
 
     await expect(walletApi.getState()).rejects.toThrow("Wallet is locked");
+  });
+
+  it("passes auto-lock settings to Tauri", async () => {
+    mockedInvoke.mockResolvedValue({
+      ok: {
+        theme: "system",
+        explorer: "https://superknet.com",
+        hrp: "xpa",
+        file: "/tmp/wallet.mmm",
+        auto_lock_minutes: 15,
+        lock_on_background: true,
+      },
+    });
+
+    await expect(walletApi.updateSetting("auto_lock_minutes", "15")).resolves.toMatchObject({
+      auto_lock_minutes: 15,
+    });
+    expect(mockedInvoke).toHaveBeenCalledWith("wallet_update_setting", {
+      key: "auto_lock_minutes",
+      value: "15",
+    });
+
+    await walletApi.updateSetting("lock_on_background", "true");
+    expect(mockedInvoke).toHaveBeenLastCalledWith("wallet_update_setting", {
+      key: "lock_on_background",
+      value: "true",
+    });
   });
 
   it("returns null when wallet file selection is cancelled", async () => {
@@ -75,6 +104,8 @@ describe("walletApi", () => {
           explorer: "https://superknet.com",
           hrp: "xpa",
           file: "/tmp/another.mmm",
+          auto_lock_minutes: 0,
+          lock_on_background: true,
         },
       });
 
