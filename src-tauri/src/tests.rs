@@ -3,16 +3,14 @@ use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 use xcoin_wallet_rust::{AccountIndex, Network, Satoshis, Seed, Utxo};
 
-use crate::chain::{
-    PendingUtxo, balance_view, explorer, parse_pending_utxos, parse_utxo_amount,
-};
-use crate::wallet::signed_xid_string;
+use crate::chain::{PendingUtxo, balance_view, explorer, parse_pending_utxos, parse_utxo_amount};
 use crate::forum::{
     mine_different_carry_message, mine_different_challenge_message,
     validate_mine_different_login_url,
 };
 use crate::state::{AppState, IDENTITY_INDEX, default_settings_dir, settings_path};
 use crate::system::validate_external_http_url;
+use crate::wallet::signed_xid_string;
 use crate::wallet::{next_available_wallet_path, wallet_path_prefix};
 
 #[test]

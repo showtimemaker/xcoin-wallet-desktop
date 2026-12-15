@@ -412,10 +412,7 @@ pub(crate) async fn wallet_get_balance(
 // your own outgoing transaction waits to confirm) is formatted here.
 pub(crate) fn signed_xid_string(value: i128) -> String {
     if value < 0 {
-        format!(
-            "-{}",
-            Satoshis(value.unsigned_abs() as u64).to_xid_string()
-        )
+        format!("-{}", Satoshis(value.unsigned_abs() as u64).to_xid_string())
     } else {
         Satoshis(value as u64).to_xid_string()
     }
