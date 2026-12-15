@@ -5,12 +5,39 @@ use serde_json::{Value, json};
 use tauri::State;
 use xcoin_wallet_rust::transaction::estimate_transaction_size;
 use xcoin_wallet_rust::{
-    AccountIndex, FeeRate, PrevOut, RpcBackend, Satoshis, Utxo, address_to_script_pubkey,
+    AccountIndex, FeeRate, Network, PrevOut, RpcBackend, Satoshis, Utxo, address_to_script_pubkey,
     build_unsigned_transaction, fee_for, xid_to_satoshis,
 };
 
 use crate::chain::{all_utxos, explorer};
 use crate::state::{AppState, error, ok, snapshot_app_state};
+
+pub(crate) fn validate_send_input(
+    destination: &str,
+    amount_text: &str,
+    network: Network,
+) -> Result<Satoshis, String> {
+    if destination.trim() != destination {
+        return Err("address must not contain surrounding whitespace".to_string());
+    }
+    if destination.chars().any(char::is_control) {
+        return Err("address contains invalid characters".to_string());
+    }
+    address_to_script_pubkey(destination, network)
+        .map_err(|error| error.to_string())?;
+
+    if amount_text.trim() != amount_text {
+        return Err("amount must not contain surrounding whitespace".to_string());
+    }
+    if amount_text.chars().any(char::is_control) {
+        return Err("amount contains invalid characters".to_string());
+    }
+    let amount = xid_to_satoshis(amount_text).map_err(|error| error.to_string())?;
+    if amount.0 <= 0 {
+        return Err("amount must be greater than zero".to_string());
+    }
+    Ok(amount)
+}
 
 pub(crate) fn payment_plan_with_mature(
     state: &AppState,
@@ -59,6 +86,9 @@ pub(crate) async fn payment_preview_send(
         let state = state.lock().unwrap();
         snapshot_app_state(&state)
     };
+    if let Err(message) = validate_send_input(&destination, &amount, snapshot.network()) {
+        return Ok(error(message));
+    }
     let result = tauri::async_runtime::spawn_blocking(move || {
         let (_, mature, immature, _) = all_utxos(&snapshot)?;
         let (amount_sats, fee, change, inputs, vsize) =
@@ -113,6 +143,9 @@ pub(crate) async fn payment_send(
         };
         (snapshot_app_state(&state), public)
     };
+    if let Err(message) = validate_send_input(&destination, &amount, snapshot.network()) {
+        return Ok(error(message));
+    }
     let broadcast_snapshot = snapshot_app_state(&snapshot);
     let plan_result = tauri::async_runtime::spawn_blocking(move || {
         let amount_sats = xid_to_satoshis(&amount).map_err(|error| error.to_string())?;

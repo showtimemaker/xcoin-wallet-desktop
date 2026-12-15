@@ -1,10 +1,13 @@
 import { useState } from "react";
 import type * as React from "react";
+import { Field } from "../components/UI";
+import { validateUnlockPassphrase } from "../lib/validation";
 import { walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 
 export function UnlockWallet() {
   const [busy, setBusy] = useState(false);
+  const [passphrase, setPassphrase] = useState("");
   const walletState = useWalletStore((state) => state.walletState);
   const refreshState = useWalletStore((state) => state.refreshState);
   const setWalletState = useWalletStore((state) => state.setWalletState);
@@ -17,10 +20,11 @@ export function UnlockWallet() {
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
+    const passphraseError = validateUnlockPassphrase(passphrase);
+    if (passphraseError) return notify(passphraseError, "error");
     setBusy(true);
-    const form = new FormData(event.currentTarget);
     try {
-      await walletApi.unlock(String(form.get("pw") ?? ""));
+      await walletApi.unlock(passphrase);
       await goUnlocked();
       notify("Wallet unlocked.", "ok");
     } catch (error) {
@@ -53,10 +57,15 @@ export function UnlockWallet() {
         <h2 className="font-display text-[40px]">Unlock</h2>
         <p className="break-all font-mono text-xs text-[#4b5338]">{walletState.file}</p>
         <form onSubmit={submit} className="grid gap-4">
-          <label className="grid gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Passphrase</span>
-            <input name="pw" type="password" required autoComplete="current-password" className="border-[3px] border-[#0b0b0b] bg-[#f2f4ea] px-3 py-3 font-mono" />
-          </label>
+          <Field
+            name="pw"
+            label="Passphrase"
+            type="password"
+            value={passphrase}
+            onChange={setPassphrase}
+            autoComplete="current-password"
+            validator={validateUnlockPassphrase}
+          />
           <button className="primaryButton justify-self-start" type="submit" disabled={busy}>
             {busy ? "Unlocking…" : "Unlock →"}
           </button>

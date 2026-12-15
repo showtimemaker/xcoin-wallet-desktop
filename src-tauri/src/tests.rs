@@ -10,8 +10,10 @@ use crate::forum::{
 };
 use crate::state::{AppState, IDENTITY_INDEX, default_settings_dir, settings_path};
 use crate::system::validate_external_http_url;
-use crate::wallet::signed_xid_string;
-use crate::wallet::{next_available_wallet_path, wallet_path_prefix};
+use crate::wallet::{
+    next_available_wallet_path, signed_xid_string, validate_passphrase, validate_seed_hex,
+    validate_unlock_passphrase, wallet_path_prefix,
+};
 
 #[test]
 fn gui_settings_use_the_user_data_directory() {
@@ -118,6 +120,27 @@ fn validates_external_http_urls() {
     assert!(validate_external_http_url("https://example.com/path?a=1&b=2").is_ok());
     assert!(validate_external_http_url(" https://example.com").is_err());
     assert!(validate_external_http_url("https://example.com\ncalc.exe").is_err());
+}
+
+#[test]
+fn validates_new_and_unlock_passphrases() {
+    assert!(validate_unlock_passphrase("").is_err());
+    assert!(validate_unlock_passphrase("        ").is_err());
+    assert!(validate_unlock_passphrase("line\nbreak").is_err());
+    assert!(validate_unlock_passphrase("valid").is_ok());
+    assert!(validate_passphrase("short").is_err());
+    assert!(validate_passphrase("long enough").is_ok());
+}
+
+#[test]
+fn validates_and_normalizes_restore_seeds() {
+    assert_eq!(validate_seed_hex(&"a".repeat(64)).unwrap(), "a".repeat(64));
+    assert_eq!(
+        validate_seed_hex(&format!("{} {}", "a".repeat(32), "B".repeat(32))).unwrap(),
+        format!("{}{}", "a".repeat(32), "b".repeat(32))
+    );
+    assert!(validate_seed_hex(&"a".repeat(63)).is_err());
+    assert!(validate_seed_hex(&"g".repeat(64)).is_err());
 }
 
 #[test]

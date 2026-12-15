@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type * as React from "react";
 import { Field, PageHead } from "../components/UI";
+import { validateAddress, validateAmount, validateCheckbox } from "../lib/validation";
 import { paymentApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 import type { SendPreview, SentData } from "../types/wallet";
@@ -15,9 +16,14 @@ export function Send() {
   const [values, setValues] = useState({ to: "", amount: "" });
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
+  const networkPrefix = walletState?.settings.hrp === "txa" ? "txa" : "xpa";
 
   const review = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const addressError = validateAddress(values.to, networkPrefix);
+    if (addressError) return notify(addressError, "error");
+    const amountError = validateAmount(values.amount);
+    if (amountError) return notify(amountError, "error");
     setBusy(true);
     setSent(null);
     setSure(false);
@@ -32,7 +38,13 @@ export function Send() {
   };
 
   const sendNow = async () => {
-    if (busy || !sure) return;
+    if (busy) return;
+    const addressError = validateAddress(values.to, networkPrefix);
+    if (addressError) return notify(addressError, "error");
+    const amountError = validateAmount(values.amount);
+    if (amountError) return notify(amountError, "error");
+    const confirmationError = validateCheckbox(sure, "Confirm the address and amount before sending.");
+    if (confirmationError) return notify(confirmationError, "error");
     setBusy(true);
     try {
       const result = await paymentApi.send(values.to, values.amount);
@@ -55,15 +67,33 @@ export function Send() {
             name="to"
             label="To (XID address)"
             value={values.to}
-            onChange={(value) => setValues((old) => ({ ...old, to: value }))}
+            onChange={(value) => {
+              setValues((old) => ({ ...old, to: value }));
+              setPreview(null);
+              setSent(null);
+              setSure(false);
+            }}
             placeholder={`${walletState?.settings.hrp ?? "xpa"}1r…`}
+            maxLength={256}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            validator={(value) => validateAddress(value, networkPrefix)}
           />
           <Field
             name="amount"
             label="Amount"
             value={values.amount}
-            onChange={(value) => setValues((old) => ({ ...old, amount: value }))}
+            onChange={(value) => {
+              setValues((old) => ({ ...old, amount: value }));
+              setPreview(null);
+              setSent(null);
+              setSure(false);
+            }}
             placeholder="0.00000000"
+            inputMode="decimal"
+            maxLength={32}
+            validator={validateAmount}
           />
           <button className="primaryButton justify-self-start" type="submit" disabled={busy}>
             {busy ? "Checking…" : "Review →"}
@@ -106,6 +136,7 @@ export function Send() {
                   <label className="flex items-start gap-2">
                     <input
                       type="checkbox"
+                      required
                       checked={sure}
                       disabled={busy}
                       onChange={(event) => setSure(event.target.checked)}

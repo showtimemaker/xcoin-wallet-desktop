@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type * as React from "react";
 import { Field, PageHead, Segment, SettingRow } from "../components/UI";
+import { validateExplorerUrl, validateUnlockPassphrase } from "../lib/validation";
 import { walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 import type { WalletSettings } from "../types/wallet";
@@ -38,6 +39,8 @@ export function Settings() {
 
   const revealSeed = async (event: React.FormEvent) => {
     event.preventDefault();
+    const passphraseError = validateUnlockPassphrase(seedPass);
+    if (passphraseError) return notify(passphraseError, "error");
     try {
       setSeed(await walletApi.revealSeed(seedPass));
       setSeedPass("");
@@ -84,6 +87,8 @@ export function Settings() {
         <SettingRow title="Explorer">
           <form className="grid gap-3" onSubmit={(event) => {
             event.preventDefault();
+            const explorerError = validateExplorerUrl(settings.explorer);
+            if (explorerError) return notify(explorerError, "error");
             setSetting("explorer", settings.explorer);
           }}>
             <Field
@@ -91,6 +96,13 @@ export function Settings() {
               label="Balances, fees and sending go through"
               value={settings.explorer}
               onChange={(value) => setSettings((old) => ({ ...old, explorer: value }))}
+              required={false}
+              maxLength={2048}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="url"
+              validator={validateExplorerUrl}
             />
             <button className="smallButton justify-self-start" type="submit">Save</button>
           </form>
@@ -104,7 +116,15 @@ export function Settings() {
         </SettingRow>
         <SettingRow title="Seed">
           <form className="grid gap-3" onSubmit={revealSeed}>
-            <Field name="seed-pass" label="Passphrase, to show the seed" type="password" value={seedPass} onChange={setSeedPass} />
+            <Field
+              name="seed-pass"
+              label="Passphrase, to show the seed"
+              type="password"
+              value={seedPass}
+              onChange={setSeedPass}
+              autoComplete="current-password"
+              validator={validateUnlockPassphrase}
+            />
             <button className="dangerButton justify-self-start" type="submit" disabled={!seedPass}>Show seed</button>
           </form>
           {seed && <p className="mt-4 break-all border-[3px] border-[#0b0b0b] p-3 font-mono">{seed}</p>}

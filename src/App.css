@@ -75,6 +75,20 @@ select {
   font: inherit;
 }
 
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: #d6262f;
+  outline: 2px solid #d6262f;
+  outline-offset: 1px;
+}
+
+.validationError {
+  color: #d6262f;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .font-display,
 h1,
 h2,

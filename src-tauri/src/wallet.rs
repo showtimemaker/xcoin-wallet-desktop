@@ -15,6 +15,42 @@ use crate::state::{
 };
 use crate::system::validate_external_http_url;
 
+pub(crate) fn validate_unlock_passphrase(passphrase: &str) -> Result<(), String> {
+    if passphrase.is_empty() {
+        return Err("passphrase is required".to_string());
+    }
+    if passphrase.trim().is_empty() {
+        return Err("passphrase cannot be only whitespace".to_string());
+    }
+    if passphrase.chars().any(char::is_control) {
+        return Err("passphrase contains invalid characters".to_string());
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_passphrase(passphrase: &str) -> Result<(), String> {
+    validate_unlock_passphrase(passphrase)?;
+    if passphrase.chars().count() < 8 {
+        return Err("use a passphrase of at least 8 characters".to_string());
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_seed_hex(seed: &str) -> Result<String, String> {
+    if seed.trim().is_empty() {
+        return Err("seed is required".to_string());
+    }
+    let normalized = seed.split_whitespace().collect::<String>().to_lowercase();
+    if normalized.len() != 64
+        || !normalized
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err("that is not a valid seed: 64 hexadecimal characters (0-9, a-f)".to_string());
+    }
+    Ok(normalized)
+}
+
 pub(crate) fn next_available_wallet_path(directory: &Path, prefix: &str) -> PathBuf {
     let base = directory.join(format!("{prefix}.mmm"));
     if !base.exists() {
@@ -150,8 +186,8 @@ pub(crate) fn wallet_create(
     passphrase: String,
     path: Option<String>,
 ) -> Value {
-    if passphrase.len() < 8 {
-        return error("use a passphrase of at least 8 characters");
+    if let Err(message) = validate_passphrase(&passphrase) {
+        return error(message);
     }
     let mut state = state.lock().unwrap();
     let file = if let Some(path) = path {
@@ -193,17 +229,13 @@ pub(crate) fn wallet_restore(
     passphrase: String,
     path: Option<String>,
 ) -> Value {
-    if passphrase.len() < 8 {
-        return error("use a passphrase of at least 8 characters");
+    if let Err(message) = validate_passphrase(&passphrase) {
+        return error(message);
     }
-    let seed = seed.split_whitespace().collect::<String>().to_lowercase();
-    if seed.len() != 64
-        || !seed
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    {
-        return error("that is not a valid seed: 64 hexadecimal characters (0-9, a-f)");
-    }
+    let seed = match validate_seed_hex(&seed) {
+        Ok(seed) => seed,
+        Err(message) => return error(message),
+    };
     let seed = match Seed::from_hex(&seed) {
         Ok(seed) => seed,
         Err(message) => return error(message),
@@ -246,6 +278,9 @@ pub(crate) async fn wallet_unlock(
     state: State<'_, Mutex<AppState>>,
     passphrase: String,
 ) -> Result<Value, String> {
+    if let Err(message) = validate_unlock_passphrase(&passphrase) {
+        return Ok(error(message));
+    }
     let (file, network) = {
         let state = state.lock().unwrap();
         (state.file(), state.network())
@@ -309,6 +344,9 @@ pub(crate) fn wallet_lock(state: State<'_, Mutex<AppState>>) -> Value {
 
 #[tauri::command]
 pub(crate) fn wallet_reveal_seed(state: State<'_, Mutex<AppState>>, passphrase: String) -> Value {
+    if let Err(message) = validate_unlock_passphrase(&passphrase) {
+        return error(message);
+    }
     let state = state.lock().unwrap();
     if state.wallet.is_none() {
         return error("The wallet is locked.");
