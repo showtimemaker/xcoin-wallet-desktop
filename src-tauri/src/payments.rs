@@ -88,8 +88,7 @@ pub(crate) async fn payment_preview_send(
         "vsize": vsize,
         "inputs": inputs,
         "balance_before": balance.to_xid_string(),
-        "balance_after": balance_after.to_xid_string(),
-        "mempool_accept": true
+        "balance_after": balance_after.to_xid_string()
     })))
 }
 

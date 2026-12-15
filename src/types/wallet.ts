@@ -67,7 +67,6 @@ export type SendPreview = {
   inputs: number;
   balance_before: string;
   balance_after: string;
-  mempool_accept: boolean;
 };
 
 export type SentData = {

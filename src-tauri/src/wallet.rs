@@ -396,8 +396,7 @@ pub(crate) async fn wallet_get_balance(
         "height": height,
         "pending_in": pending_in.to_xid_string(),
         "pending_out": pending_out.to_xid_string(),
-        "pending": pending_rows,
-        "dropped": []
+        "pending": pending_rows
     })))
 }
 

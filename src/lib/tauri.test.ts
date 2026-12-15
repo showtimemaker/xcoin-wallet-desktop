@@ -133,7 +133,6 @@ describe("walletApi", () => {
       inputs: 1,
       balance_before: "1000",
       balance_after: "100",
-      mempool_accept: true,
     };
     mockedInvoke.mockResolvedValue({ ok: preview });
 
