@@ -87,7 +87,10 @@ export function Overview({ active }: { active: boolean }) {
       )}
       {walletState && (
         <p className="max-w-[72ch] text-[13.5px] text-[#4b5338]">
-          Mined coins become spendable after 1,000 blocks. Balances come from {walletState.settings.explorer.replace(/^https?:\/\//, "")}; your keys and signing stay on this computer.
+          Mined coins become spendable after 1,000 blocks. Available now keeps the
+          coins of an outgoing send until it confirms; Confirming nets incoming
+          payments against outgoing ones. Balances come from{" "}
+          {walletState.settings.explorer.replace(/^https?:\/\//, "")}; your keys and signing stay on this computer.
         </p>
       )}
     </>

@@ -143,6 +143,46 @@ pub(crate) fn all_utxos(
     Ok((height, mature, immature, pending))
 }
 
+// The overview numbers, spelled out for the unconfirmed window:
+//
+// The explorer reports a mempool spend twice — the spent coins are dropped from
+// the confirmed set and listed again as `pending_spent`. Adding them back keeps
+// "Available now" at the pre-send balance until the spend actually confirms.
+// The wallet's own change comes back as `pending_received`, so netting incoming
+// against outgoing (`pending_in - pending_spent`) cancels the change out and
+// leaves the outgoing amount plus fee as a negative number.
+pub(crate) struct DisplayBalance {
+    pub(crate) spendable: Satoshis,
+    pub(crate) confirming: i128,
+    pub(crate) immature: Satoshis,
+    pub(crate) total: Satoshis,
+}
+
+pub(crate) fn balance_view(
+    mature: &[Utxo],
+    immature: &[Utxo],
+    pending: &[PendingUtxo],
+) -> DisplayBalance {
+    let spendable: u128 = mature.iter().map(|utxo| utxo.amount.0 as u128).sum();
+    let maturing: u128 = immature.iter().map(|utxo| utxo.amount.0 as u128).sum();
+    let spent: u128 = pending
+        .iter()
+        .filter(|item| item.spent)
+        .map(|item| item.amount.0 as u128)
+        .sum();
+    let incoming: u128 = pending
+        .iter()
+        .filter(|item| !item.spent)
+        .map(|item| item.amount.0 as u128)
+        .sum();
+    DisplayBalance {
+        spendable: Satoshis((spendable + spent) as u64),
+        confirming: incoming as i128 - spent as i128,
+        immature: Satoshis(maturing as u64),
+        total: Satoshis((spendable + spent + maturing) as u64),
+    }
+}
+
 pub(crate) fn parse_pending_utxos(out: &Value) -> Vec<PendingUtxo> {
     let mut pending = Vec::new();
     for (key, spent) in [("pending_received", false), ("pending_spent", true)] {

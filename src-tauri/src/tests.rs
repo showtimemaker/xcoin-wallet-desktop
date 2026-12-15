@@ -1,9 +1,12 @@
 use serde_json::json;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
-use xcoin_wallet_rust::{AccountIndex, Network, Satoshis, Seed};
+use xcoin_wallet_rust::{AccountIndex, Network, Satoshis, Seed, Utxo};
 
-use crate::chain::{explorer, parse_pending_utxos, parse_utxo_amount};
+use crate::chain::{
+    PendingUtxo, balance_view, explorer, parse_pending_utxos, parse_utxo_amount,
+};
+use crate::wallet::signed_xid_string;
 use crate::forum::{
     mine_different_carry_message, mine_different_challenge_message,
     validate_mine_different_login_url,
@@ -201,4 +204,77 @@ fn parses_pending_received_and_spent_utxos() {
     assert!(!pending[0].spent);
     assert_eq!(pending[1].amount, Satoshis(4837040));
     assert!(pending[1].spent);
+}
+
+fn utxo(txid: &str, vout: u32, amount: Satoshis) -> Utxo {
+    Utxo {
+        txid: txid.to_string(),
+        vout,
+        amount,
+        script_pubkey: String::new(),
+        height: Some(22767),
+        confirmations: Some(864),
+        coinbase: false,
+        kind: Some("two_leaf".to_string()),
+    }
+}
+
+fn pending(txid: &str, vout: u32, amount: Satoshis, spent: bool) -> PendingUtxo {
+    PendingUtxo {
+        txid: txid.to_string(),
+        vout,
+        amount,
+        spent,
+    }
+}
+
+#[test]
+fn balance_view_holds_available_until_a_send_confirms() {
+    // Live superknet data right after broadcasting 0.001 XID: the explorer
+    // dropped the spent input (0.14610760) from the confirmed set, listed it
+    // as pending_spent, and reported the transaction's own change
+    // (0.14509280) as pending_received.
+    let mature = vec![utxo("cc", 0, Satoshis(8_298_520))];
+    let pending_rows = vec![
+        pending("dd", 1, Satoshis(14_509_280), false),
+        pending("bb", 1, Satoshis(14_610_760), true),
+    ];
+    let view = balance_view(&mature, &[], &pending_rows);
+    // Available now stays at the pre-send balance (0.08298520 + 0.14610760).
+    assert_eq!(view.spendable, Satoshis(22_909_280));
+    assert_eq!(view.total, Satoshis(22_909_280));
+    // The change cancels against the spent input, leaving amount + fee negative.
+    assert_eq!(view.confirming, -101_480);
+    assert_eq!(signed_xid_string(view.confirming), "-0.00101480");
+}
+
+#[test]
+fn balance_view_shows_positive_confirming_for_incoming_payments() {
+    let mature = vec![utxo("cc", 0, Satoshis(9_934_080))];
+    let pending_rows = vec![pending("ee", 0, Satoshis(100_000), false)];
+    let view = balance_view(&mature, &[], &pending_rows);
+    assert_eq!(view.spendable, Satoshis(9_934_080));
+    assert_eq!(view.confirming, 100_000);
+    assert_eq!(signed_xid_string(view.confirming), "0.00100000");
+}
+
+#[test]
+fn balance_view_nets_incoming_against_a_concurrent_send() {
+    // Someone sends 0.5 XID while 0.001 XID + fee is still leaving.
+    let mature = vec![utxo("cc", 0, Satoshis(8_298_520))];
+    let pending_rows = vec![
+        pending("ff", 0, Satoshis(50_000_000), false),
+        pending("dd", 1, Satoshis(14_509_280), false),
+        pending("bb", 1, Satoshis(14_610_760), true),
+    ];
+    let view = balance_view(&mature, &[], &pending_rows);
+    assert_eq!(view.spendable, Satoshis(22_909_280));
+    assert_eq!(view.confirming, 50_000_000 - 101_480);
+}
+
+#[test]
+fn signed_xid_string_formats_both_signs() {
+    assert_eq!(signed_xid_string(0), "0.00000000");
+    assert_eq!(signed_xid_string(125_000_000), "1.25000000");
+    assert_eq!(signed_xid_string(-101_480), "-0.00101480");
 }

@@ -8,7 +8,7 @@ use xcoin_wallet_rust::{
     AccountIndex, Network, Satoshis, Seed, Wallet, WalletFormat, detect_wallet_format,
 };
 
-use crate::chain::{all_utxos, wallet_format};
+use crate::chain::{all_utxos, balance_view, wallet_format};
 use crate::state::{
     AppState, IDENTITY_INDEX, VERSION, default_wallet_dir, error, ok, save_settings,
     snapshot_app_state,
@@ -370,12 +370,7 @@ pub(crate) async fn wallet_get_balance(
         Ok(Err(message)) => return Ok(error(message)),
         Err(_) => return Ok(error("balance query task was interrupted")),
     };
-    let spendable = mature.iter().fold(Satoshis(0), |sum, utxo| {
-        sum.checked_add(utxo.amount).unwrap_or(sum)
-    });
-    let maturing = immature.iter().fold(Satoshis(0), |sum, utxo| {
-        sum.checked_add(utxo.amount).unwrap_or(sum)
-    });
+    let view = balance_view(&mature, &immature, &pending);
     let pending_in = pending
         .iter()
         .filter(|item| !item.spent)
@@ -401,16 +396,29 @@ pub(crate) async fn wallet_get_balance(
         .collect::<Vec<_>>();
     Ok(ok(json!({
         "address": address,
-        "balance": spendable.to_xid_string(),
-        "spendable": spendable.to_xid_string(),
-        "confirming": pending_in.to_xid_string(),
-        "immature": maturing.to_xid_string(),
-        "total": spendable.checked_add(maturing).unwrap_or(spendable).to_xid_string(),
+        "balance": view.spendable.to_xid_string(),
+        "spendable": view.spendable.to_xid_string(),
+        "confirming": signed_xid_string(view.confirming),
+        "immature": view.immature.to_xid_string(),
+        "total": view.total.to_xid_string(),
         "height": height,
         "pending_in": pending_in.to_xid_string(),
         "pending_out": pending_out.to_xid_string(),
         "pending": pending_rows
     })))
+}
+
+// `Satoshis` is unsigned, so the signed "Confirming" figure (negative while
+// your own outgoing transaction waits to confirm) is formatted here.
+pub(crate) fn signed_xid_string(value: i128) -> String {
+    if value < 0 {
+        format!(
+            "-{}",
+            Satoshis(value.unsigned_abs() as u64).to_xid_string()
+        )
+    } else {
+        Satoshis(value as u64).to_xid_string()
+    }
 }
 
 #[tauri::command]
