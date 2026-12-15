@@ -4,7 +4,9 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use tauri::State;
-use xcoin_wallet_rust::{AccountIndex, Satoshis, Seed, Wallet, WalletFormat, detect_wallet_format};
+use xcoin_wallet_rust::{
+    AccountIndex, Network, Satoshis, Seed, Wallet, WalletFormat, detect_wallet_format,
+};
 
 use crate::chain::{all_utxos, wallet_format};
 use crate::state::{
@@ -13,19 +15,26 @@ use crate::state::{
 };
 use crate::system::validate_external_http_url;
 
-pub(crate) fn next_available_wallet_path(directory: &Path) -> PathBuf {
-    let base = directory.join("wallet.mmm");
+pub(crate) fn next_available_wallet_path(directory: &Path, prefix: &str) -> PathBuf {
+    let base = directory.join(format!("{prefix}.mmm"));
     if !base.exists() {
         return base;
     }
 
     let mut number = 1_u64;
     loop {
-        let candidate = directory.join(format!("wallet{number:04}.mmm"));
+        let candidate = directory.join(format!("{prefix}{number:04}.mmm"));
         if !candidate.exists() {
             return candidate;
         }
         number += 1;
+    }
+}
+
+pub(crate) fn wallet_path_prefix(network: Network) -> &'static str {
+    match network {
+        Network::Mainnet => "wallet",
+        Network::TestnetA => "wallet-testnet",
     }
 }
 
@@ -150,7 +159,8 @@ pub(crate) fn wallet_create(
         state.file()
     } else {
         let directory = default_wallet_dir();
-        let file = next_available_wallet_path(&directory);
+        let prefix = wallet_path_prefix(state.network());
+        let file = next_available_wallet_path(&directory, prefix);
         state.settings["file"] = json!(file.to_string_lossy());
         file
     };
@@ -205,7 +215,8 @@ pub(crate) fn wallet_restore(
         file
     } else {
         let directory = default_wallet_dir();
-        let file = next_available_wallet_path(&directory);
+        let prefix = wallet_path_prefix(state.network());
+        let file = next_available_wallet_path(&directory, prefix);
         state.settings["file"] = json!(file.to_string_lossy());
         file
     };

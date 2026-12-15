@@ -10,7 +10,7 @@ use crate::forum::{
 };
 use crate::state::{AppState, IDENTITY_INDEX, default_settings_dir, settings_path};
 use crate::system::validate_external_http_url;
-use crate::wallet::next_available_wallet_path;
+use crate::wallet::{next_available_wallet_path, wallet_path_prefix};
 
 #[test]
 fn gui_settings_use_the_user_data_directory() {
@@ -34,21 +34,47 @@ fn finds_next_available_restore_wallet_path() {
     fs::create_dir_all(&directory).unwrap();
 
     assert_eq!(
-        next_available_wallet_path(&directory),
+        next_available_wallet_path(&directory, "wallet"),
         directory.join("wallet.mmm")
     );
 
     fs::write(directory.join("wallet.mmm"), []).unwrap();
     assert_eq!(
-        next_available_wallet_path(&directory),
+        next_available_wallet_path(&directory, "wallet"),
         directory.join("wallet0001.mmm")
     );
 
     fs::write(directory.join("wallet0001.mmm"), []).unwrap();
     fs::write(directory.join("wallet0002.mmm"), []).unwrap();
     assert_eq!(
-        next_available_wallet_path(&directory),
+        next_available_wallet_path(&directory, "wallet"),
         directory.join("wallet0003.mmm")
+    );
+
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn testnet_wallets_use_the_testnet_file_name_prefix() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!("xcoin-wallet-testnet-{unique}"));
+    fs::create_dir_all(&directory).unwrap();
+
+    assert_eq!(wallet_path_prefix(Network::Mainnet), "wallet");
+    assert_eq!(wallet_path_prefix(Network::TestnetA), "wallet-testnet");
+
+    assert_eq!(
+        next_available_wallet_path(&directory, wallet_path_prefix(Network::TestnetA)),
+        directory.join("wallet-testnet.mmm")
+    );
+
+    fs::write(directory.join("wallet-testnet.mmm"), []).unwrap();
+    assert_eq!(
+        next_available_wallet_path(&directory, wallet_path_prefix(Network::TestnetA)),
+        directory.join("wallet-testnet0001.mmm")
     );
 
     fs::remove_dir_all(directory).unwrap();
