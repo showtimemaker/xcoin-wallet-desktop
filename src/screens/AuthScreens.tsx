@@ -1,6 +1,11 @@
 import { useState } from "react";
 import type * as React from "react";
-import { AuthLayout, Field, PassFields } from "../components/UI";
+import { AuthLayout } from "../components/layout/AuthLayout";
+import { PrimaryButton } from "../components/controls/Button";
+import { Checkbox } from "../components/controls/Checkbox";
+import { Field } from "../components/controls/Input";
+import { Textarea } from "../components/controls/Textarea";
+import { PassFields } from "../components/PassFields";
 import {
   normalizeSeed,
   validateConfirmPassphrase,
@@ -93,11 +98,12 @@ export function CreateWallet() {
               validator={(value) => validateSeedGroup(value, groups[ask[1]])}
             />
           </div>
-          <label className="themeCheckLabel">
-            <input type="checkbox" name="ok" required className="themeCheckbox" />
-            <span className="themeCheckText">I wrote the seed down offline and understand nobody can recover it for me.</span>
-          </label>
-          <button className="primaryButton justify-self-start" type="submit">Open my wallet →</button>
+          <Checkbox
+            name="ok"
+            required
+            label="I wrote the seed down offline and understand nobody can recover it for me."
+          />
+          <PrimaryButton className="justify-self-start" type="submit">Open my wallet →</PrimaryButton>
         </form>
       </main>
     );
@@ -108,7 +114,7 @@ export function CreateWallet() {
       <h2 className="font-display text-[40px]">Choose a passphrase</h2>
       <form onSubmit={submit} className="grid gap-4" autoComplete="off">
         <PassFields />
-        <button className="primaryButton justify-self-start" type="submit">Create wallet →</button>
+        <PrimaryButton className="justify-self-start" type="submit">Create wallet →</PrimaryButton>
       </form>
     </AuthLayout>
   );
@@ -149,7 +155,7 @@ export function RestoreWallet() {
       <form onSubmit={submit} className="grid gap-4" autoComplete="off">
         <label className="grid gap-2">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Seed (64 characters)</span>
-          <textarea
+          <Textarea
             name="seed"
             required
             value={seedInput}
@@ -167,12 +173,11 @@ export function RestoreWallet() {
             spellCheck={false}
             aria-invalid={seedError ? "true" : undefined}
             aria-describedby={seedError ? "restore-seed-error" : undefined}
-            className="min-h-24 resize-none border-[3px] border-[#0b0b0b] bg-[#f2f4ea] p-3 font-mono"
           />
-          {seedError && <span id="restore-seed-error" className="validationError">{seedError}</span>}
+          {seedError && <span id="restore-seed-error" className="font-mono text-[12px] font-semibold text-[#d6262f]">{seedError}</span>}
         </label>
         <PassFields />
-        <button className="primaryButton justify-self-start" type="submit">Restore wallet →</button>
+        <PrimaryButton className="justify-self-start" type="submit">Restore wallet →</PrimaryButton>
       </form>
     </AuthLayout>
   );

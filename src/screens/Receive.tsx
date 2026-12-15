@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { PageHead } from "../components/UI";
+import { PrimaryButton } from "../components/controls/Button";
+import { PageHead } from "../components/PageHead";
 import { systemApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 
@@ -34,7 +35,7 @@ export function Receive({ active }: { active: boolean }) {
         <div className="grid content-start gap-4 p-6">
           <span className="inline-block w-fit bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Your XID address</span>
           <p className="break-all font-mono text-sm">{data?.address ?? "…"}</p>
-          <button className="primaryButton justify-self-start" onClick={() => data && copy(data.address)} disabled={!data}>Copy address</button>
+          <PrimaryButton className="justify-self-start" onClick={() => data && copy(data.address)} disabled={!data}>Copy address</PrimaryButton>
           <details>
             <summary className="cursor-pointer font-mono text-xs uppercase">Older single-leaf form</summary>
             <p className="mt-3 break-all font-mono text-sm">{data?.carried_address}</p>

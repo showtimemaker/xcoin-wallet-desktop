@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type * as React from "react";
-import { Field } from "../components/UI";
+import { PrimaryButton, TextButton } from "../components/controls/Button";
+import { Field } from "../components/controls/Input";
 import { validateUnlockPassphrase } from "../lib/validation";
 import { walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
@@ -66,13 +67,13 @@ export function UnlockWallet() {
             autoComplete="current-password"
             validator={validateUnlockPassphrase}
           />
-          <button className="primaryButton justify-self-start" type="submit" disabled={busy}>
+          <PrimaryButton className="justify-self-start" type="submit" disabled={busy}>
             {busy ? "Unlocking…" : "Unlock →"}
-          </button>
+          </PrimaryButton>
         </form>
         <div className="flex gap-4">
-          <button className="underline underline-offset-4 font-mono text-xs uppercase" onClick={openAnother}>Open another wallet file</button>
-          <button className="underline underline-offset-4 font-mono text-xs uppercase" onClick={() => setScreen("welcome")}>New or restored wallet</button>
+          <TextButton onClick={openAnother}>Open another wallet file</TextButton>
+          <TextButton onClick={() => setScreen("welcome")}>New or restored wallet</TextButton>
         </div>
       </section>
     </main>

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type * as React from "react";
-import { Field, PageHead } from "../components/UI";
+import { DangerButton, PrimaryButton } from "../components/controls/Button";
+import { Checkbox } from "../components/controls/Checkbox";
+import { Field } from "../components/controls/Input";
+import { PageHead } from "../components/PageHead";
 import { validateAddress, validateAmount, validateCheckbox } from "../lib/validation";
 import { paymentApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
@@ -95,9 +98,9 @@ export function Send() {
             maxLength={32}
             validator={validateAmount}
           />
-          <button className="primaryButton justify-self-start" type="submit" disabled={busy}>
+          <PrimaryButton className="justify-self-start" type="submit" disabled={busy}>
             {busy ? "Checking…" : "Review →"}
-          </button>
+          </PrimaryButton>
           <p className="max-w-[72ch] text-[13.5px] text-[#4b5338]">
             Review prepares the transaction on this computer. Nothing is sent until you press Send.
           </p>
@@ -133,20 +136,16 @@ export function Send() {
                   ))}
                 </dl>
                 <div className="grid gap-3 p-5">
-                  <label className="themeCheckLabel">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={sure}
-                      disabled={busy}
-                      onChange={(event) => setSure(event.target.checked)}
-                      className="themeCheckbox"
-                    />
-                    <span className="themeCheckText">Send {values.amount} XID to this address. Sent XID cannot be called back.</span>
-                  </label>
-                  <button className="dangerButton justify-self-start" disabled={!sure || busy} onClick={sendNow}>
+                  <Checkbox
+                    required
+                    checked={sure}
+                    disabled={busy}
+                    onChange={(event) => setSure(event.target.checked)}
+                    label={`Send ${values.amount} XID to this address. Sent XID cannot be called back.`}
+                  />
+                  <DangerButton className="justify-self-start" disabled={!sure || busy} onClick={sendNow}>
                     {busy ? "Signing and sending…" : "Send now"}
-                  </button>
+                  </DangerButton>
                 </div>
               </>
             )}

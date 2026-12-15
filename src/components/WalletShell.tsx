@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { XidMark } from "./UI";
+import { NavButton, SmallButton } from "./controls/Button";
+import { XidMark } from "./XidMark";
 import { useWalletStore } from "../store/walletStore";
 import { Overview } from "../screens/Overview";
 import { Receive } from "../screens/Receive";
@@ -122,21 +123,18 @@ export function WalletShell() {
         </div>
         <nav className="flex flex-1 flex-col py-2">
           {NAV_ITEMS.map(([key, label]) => (
-            <button
+            <NavButton
               key={key}
+              active={view === key}
               onClick={() => setView(key)}
-              className={`border-l-[6px] px-[18px] py-[14px] text-left font-mono text-[13px] font-semibold uppercase tracking-[0.12em] ${
-                view === key
-                  ? "border-[#0b0b0b] bg-[#c7ff2e] text-[#0b0b0b]"
-                  : "navItemInactive border-transparent text-[#0b0b0b]"
-              }`}
+              className="flex-none"
             >
               {label}
-            </button>
+            </NavButton>
           ))}
         </nav>
         <div className="grid gap-3 border-t-[3px] border-[#0b0b0b] p-[18px]">
-          <button className="smallButton" onClick={() => void lock()}>Lock wallet</button>
+          <SmallButton onClick={() => void lock()}>Lock wallet</SmallButton>
         </div>
       </aside>
       <main className="min-h-0 overflow-y-auto">

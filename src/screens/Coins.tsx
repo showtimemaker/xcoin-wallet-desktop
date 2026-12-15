@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { PageHead } from "../components/UI";
+import { SmallButton } from "../components/controls/Button";
+import { PageHead } from "../components/PageHead";
 import { systemApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 
@@ -26,7 +27,7 @@ export function Coins({ active }: { active: boolean }) {
     <>
       <PageHead
         title="Coins"
-        children={<button className="smallButton" onClick={openHistory} disabled={!coins.address}>Full history on the explorer</button>}
+        children={<SmallButton onClick={openHistory} disabled={!coins.address}>Full history on the explorer</SmallButton>}
       />
       {coins.error && (
         <div className="border-[3px] border-[#d6262f] bg-white p-4 text-sm">

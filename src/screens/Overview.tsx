@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { PageHead } from "../components/UI";
+import { SmallButton } from "../components/controls/Button";
+import { PageHead } from "../components/PageHead";
 import { systemApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 
@@ -41,12 +42,12 @@ export function Overview({ active }: { active: boolean }) {
       <>
         <PageHead
           title="Overview"
-          children={<button className="smallButton" onClick={refresh} disabled={overview.loading}>Refresh</button>}
+          children={<SmallButton onClick={refresh} disabled={overview.loading}>Refresh</SmallButton>}
         />
         <div className="grid gap-3 border-[3px] border-[#0b0b0b] bg-white p-5">
           <b className="font-display text-2xl">Balance unavailable</b>
           <p>{overview.error}</p>
-          <button className="smallButton justify-self-start" onClick={refresh}>Try again</button>
+          <SmallButton className="justify-self-start" onClick={refresh}>Try again</SmallButton>
         </div>
       </>
     );
@@ -56,7 +57,7 @@ export function Overview({ active }: { active: boolean }) {
     <>
       <PageHead
         title="Overview"
-        children={<button className="smallButton" onClick={refresh} disabled={overview.loading}>{overview.loading ? "Refreshing…" : "Refresh"}</button>}
+        children={<SmallButton onClick={refresh} disabled={overview.loading}>{overview.loading ? "Refreshing…" : "Refresh"}</SmallButton>}
       />
       {overview.error && balance && (
         <div className="border-[3px] border-[#d6262f] bg-white px-4 py-3 text-sm">
@@ -67,8 +68,8 @@ export function Overview({ active }: { active: boolean }) {
         <div className="balance-hero border-r-[3px] border-[#0b0b0b] bg-[#c7ff2e] p-6 max-[1000px]:border-r-0 max-[1000px]:border-b-[3px]">
           <span className="select-none inline-block bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Balance</span>
           <div className="mt-4 grid min-w-0 gap-2">
-            <b className="balance-value min-w-0 overflow-hidden whitespace-nowrap text-[92px] leading-[0.85] text-left font-display" title={balanceText}>{balanceText}</b>
-            <span className="balance-value select-none font-mono text-[22px] font-bold">XID</span>
+            <b className="min-w-0 overflow-hidden whitespace-nowrap text-[92px] leading-[0.85] text-left font-display select-text" title={balanceText}>{balanceText}</b>
+            <span className="select-none font-mono text-[22px] font-bold">XID</span>
           </div>
         </div>
         <dl className="grid grid-auto-rows-fr">
@@ -80,7 +81,7 @@ export function Overview({ active }: { active: boolean }) {
           ].map(([label, value]) => (
             <div key={String(label)} className="flex items-baseline justify-between gap-3 border-b-2 border-[#0b0b0b] px-[18px] py-[14px] last:border-b-0">
               <dt className="select-none font-mono text-[11px] font-semibold uppercase tracking-wider text-[#4b5338]">{label}</dt>
-              <dd className="overview-value select-text font-display text-[26px]">{value ?? "…"}</dd>
+              <dd className="select-text font-display text-[26px]">{value ?? "…"}</dd>
             </div>
           ))}
         </dl>
@@ -89,7 +90,7 @@ export function Overview({ active }: { active: boolean }) {
         <section className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 border-[3px] border-[#0b0b0b] bg-white p-4 shadow-[6px_6px_0_#0b0b0b]">
           <span className="select-none inline-block bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Address</span>
           <span className="break-all font-mono text-sm">{balance.address}</span>
-          <button className="smallButton" onClick={() => copy(balance.address ?? "")}>Copy</button>
+          <SmallButton onClick={() => copy(balance.address ?? "")}>Copy</SmallButton>
         </section>
       )}
       {walletState && (

@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import type * as React from "react";
-import { Field, PageHead, Segment, SettingRow } from "../components/UI";
+import { DangerButton, SmallButton } from "../components/controls/Button";
+import { Checkbox } from "../components/controls/Checkbox";
+import { Field } from "../components/controls/Input";
+import { Segment } from "../components/controls/Segment";
+import { Select } from "../components/controls/Select";
+import { PageHead } from "../components/PageHead";
+import { SettingRow } from "../components/layout/SettingRow";
 import { validateExplorerUrl, validateUnlockPassphrase } from "../lib/validation";
 import { walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
@@ -101,38 +107,38 @@ export function Settings() {
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">
                 Lock after inactivity
               </span>
-              <div className="themeSelectWrap">
-                <select
-                  name="auto-lock-minutes"
-                  value={settings.auto_lock_minutes}
-                  onChange={(event) => setSetting("auto_lock_minutes", event.target.value)}
-                  className="themeSelect"
-                  disabled={settings.lock_on_background}
-                  aria-describedby={settings.lock_on_background ? "background-lock-active" : undefined}
-                >
-                  <option value="0">No auto-lock</option>
-                  {[1, 2, 3, 4, 5, 10, 15, 20, 30, 60, 120].map((minutes) => (
-                    <option key={minutes} value={minutes}>
-                      {minutes === 60 ? "60 minutes (1 hour)" : minutes === 120 ? "120 minutes (2 hours)" : `${minutes} minutes`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </label>
-            <label className="themeCheckLabel">
-              <input
-                type="checkbox"
-                name="lock-on-background"
-                checked={settings.lock_on_background}
-                onChange={(event) =>
-                  setSetting("lock_on_background", event.target.checked ? "true" : "false")
-                }
-                className="themeCheckbox"
+              <Select
+                name="auto-lock-minutes"
+                value={settings.auto_lock_minutes}
+                onChange={(event) => setSetting("auto_lock_minutes", event.target.value)}
+                disabled={settings.lock_on_background}
+                aria-describedby={settings.lock_on_background ? "background-lock-active" : undefined}
+                options={[
+                  { value: 0, label: "No auto-lock" },
+                  ...[1, 2, 3, 4, 5, 10, 15, 20, 30, 60, 120].map((minutes) => ({
+                    value: minutes,
+                    label:
+                      minutes === 60
+                        ? "60 minutes (1 hour)"
+                        : minutes === 120
+                          ? "120 minutes (2 hours)"
+                          : `${minutes} minutes`,
+                  })),
+                ]}
               />
-              <span id="background-lock-active" className="themeCheckText">
-                Lock when the app is not in the foreground
-              </span>
             </label>
+            <Checkbox
+              name="lock-on-background"
+              checked={settings.lock_on_background}
+              onChange={(event) =>
+                setSetting("lock_on_background", event.target.checked ? "true" : "false")
+              }
+              label={
+                <span id="background-lock-active">
+                  Lock when the app is not in the foreground
+                </span>
+              }
+            />
           </div>
         </SettingRow>
         <SettingRow title="Explorer">
@@ -155,14 +161,14 @@ export function Settings() {
               inputMode="url"
               validator={validateExplorerUrl}
             />
-            <button className="smallButton justify-self-start" type="submit">Save</button>
+            <SmallButton className="justify-self-start" type="submit">Save</SmallButton>
           </form>
         </SettingRow>
         <SettingRow title="Wallet file">
           <p className="break-all font-mono text-sm">{walletState?.file}</p>
           <div className="mt-3 flex gap-3">
-            <button className="smallButton" onClick={backup}>Back up the file</button>
-            <button className="smallButton" onClick={openAnother}>Open another</button>
+            <SmallButton onClick={backup}>Back up the file</SmallButton>
+            <SmallButton onClick={openAnother}>Open another</SmallButton>
           </div>
         </SettingRow>
         <SettingRow title="Seed">
@@ -176,7 +182,7 @@ export function Settings() {
               autoComplete="current-password"
               validator={validateUnlockPassphrase}
             />
-            <button className="dangerButton justify-self-start" type="submit" disabled={!seedPass}>Show seed</button>
+            <DangerButton className="justify-self-start" type="submit" disabled={!seedPass}>Show seed</DangerButton>
           </form>
           {seed && <p className="mt-4 break-all border-[3px] border-[#0b0b0b] p-3 font-mono">{seed}</p>}
         </SettingRow>

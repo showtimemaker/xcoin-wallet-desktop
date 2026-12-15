@@ -1,4 +1,4 @@
-import { Choice } from "../components/UI";
+import { Choice } from "../components/Choice";
 import { walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 
@@ -47,10 +47,11 @@ export function Welcome() {
         <Choice lime title="Create a new wallet" detail="A fresh seed, encrypted with your passphrase." onClick={() => setScreen("create")} />
         <Choice title="Restore from a seed" detail="You have the 64-character seed written down." onClick={() => setScreen("restore")} />
         <Choice title="Open a wallet file" detail="A .mmm file from the command-line wallet or a backup." onClick={openAnother} />
-        <button className="grid cursor-not-allowed gap-1 border-[3px] border-[#a8ad9a] bg-[#d3d6cb] p-[18px] text-left opacity-60" disabled>
-          <b className="font-display text-[26px]">Card wallet</b>
-          <span className="text-sm text-[#4b5338]">Card software is not enabled in this build.</span>
-        </button>
+        <Choice
+          title="Card wallet"
+          detail="Card software is not enabled in this build."
+          disabled
+        />
       </section>
     </main>
   );
