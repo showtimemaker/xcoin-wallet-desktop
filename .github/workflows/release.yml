@@ -290,7 +290,7 @@ jobs:
 
       - name: Upload macOS artifacts
         if: matrix.os == 'macos'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: macos-${{ contains(matrix.target, 'aarch64') && 'arm64' || 'x64' }}
           path: src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
@@ -299,7 +299,7 @@ jobs:
 
       - name: Upload Windows artifacts
         if: matrix.os == 'windows'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: windows-${{ contains(matrix.target, 'aarch64') && 'arm64' || 'x64' }}
           path: src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*
@@ -319,7 +319,7 @@ jobs:
 
       - name: Upload Linux artifacts
         if: matrix.os == 'linux'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: linux-${{ contains(matrix.target, 'aarch64') && 'arm64' || 'x64' }}-packages
           path: ${{ runner.temp }}/linux-packages/*
@@ -350,7 +350,7 @@ jobs:
 
     steps:
       - name: Download x64 Linux packages
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
           name: linux-x64-packages
           path: /tmp/linux-packages
@@ -394,7 +394,7 @@ jobs:
 
     steps:
       - name: Download release artifacts
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
           pattern: "*"
           path: release-assets
