@@ -275,7 +275,7 @@ fn pending(txid: &str, vout: u32, amount: Satoshis, spent: bool) -> PendingUtxo 
 }
 
 #[test]
-fn balance_view_holds_available_until_a_send_confirms() {
+fn balance_view_drops_only_amount_and_fee_from_available_for_a_pending_send() {
     // Live superknet data right after broadcasting 0.001 XID: the explorer
     // dropped the spent input (0.14610760) from the confirmed set, listed it
     // as pending_spent, and reported the transaction's own change
@@ -286,8 +286,8 @@ fn balance_view_holds_available_until_a_send_confirms() {
         pending("bb", 1, Satoshis(14_610_760), true),
     ];
     let view = balance_view(&mature, &[], &pending_rows);
-    // Available now stays at the pre-send balance (0.08298520 + 0.14610760).
-    assert_eq!(view.spendable, Satoshis(22_909_280));
+    // Available now counts the change back: pre-send balance minus amount + fee.
+    assert_eq!(view.spendable, Satoshis(22_807_800));
     assert_eq!(view.total, Satoshis(22_909_280));
     // The change cancels against the spent input, leaving amount + fee negative.
     assert_eq!(view.confirming, -101_480);
@@ -296,6 +296,7 @@ fn balance_view_holds_available_until_a_send_confirms() {
 
 #[test]
 fn balance_view_shows_positive_confirming_for_incoming_payments() {
+    // A receiver's unconfirmed payment leaves Available now unchanged.
     let mature = vec![utxo("cc", 0, Satoshis(9_934_080))];
     let pending_rows = vec![pending("ee", 0, Satoshis(100_000), false)];
     let view = balance_view(&mature, &[], &pending_rows);
@@ -306,7 +307,10 @@ fn balance_view_shows_positive_confirming_for_incoming_payments() {
 
 #[test]
 fn balance_view_nets_incoming_against_a_concurrent_send() {
-    // Someone sends 0.5 XID while 0.001 XID + fee is still leaving.
+    // Someone sends 0.5 XID while 0.001 XID + fee is still leaving. The
+    // explorer cannot mark which pending_received rows are the wallet's own
+    // change, so while the send is pending the incoming payment is counted as
+    // available along with the change.
     let mature = vec![utxo("cc", 0, Satoshis(8_298_520))];
     let pending_rows = vec![
         pending("ff", 0, Satoshis(50_000_000), false),
@@ -314,7 +318,10 @@ fn balance_view_nets_incoming_against_a_concurrent_send() {
         pending("bb", 1, Satoshis(14_610_760), true),
     ];
     let view = balance_view(&mature, &[], &pending_rows);
-    assert_eq!(view.spendable, Satoshis(22_909_280));
+    assert_eq!(
+        view.spendable,
+        Satoshis(8_298_520 + 50_000_000 + 14_509_280)
+    );
     assert_eq!(view.confirming, 50_000_000 - 101_480);
 }
 

@@ -146,11 +146,18 @@ pub(crate) fn all_utxos(
 // The overview numbers, spelled out for the unconfirmed window:
 //
 // The explorer reports a mempool spend twice — the spent coins are dropped from
-// the confirmed set and listed again as `pending_spent`. Adding them back keeps
-// "Available now" at the pre-send balance until the spend actually confirms.
-// The wallet's own change comes back as `pending_received`, so netting incoming
-// against outgoing (`pending_in - pending_spent`) cancels the change out and
-// leaves the outgoing amount plus fee as a negative number.
+// the confirmed set and listed again as `pending_spent`, while the wallet's own
+// change comes back as `pending_received`.
+//
+// Available now: when you are the sender (`pending_spent` is non-empty), the
+// change is yours again, so Available now counts it back and effectively drops
+// only the outgoing amount plus fee from the pre-send balance
+// (Balance - |Confirming| - Mined, maturing). A receiver's unconfirmed payment
+// is not yours until it confirms, so Available now stays unchanged.
+//
+// Confirming: netting incoming against outgoing (`pending_in - pending_spent`)
+// cancels the change out and leaves the outgoing amount plus fee as a negative
+// number for the sender.
 pub(crate) struct DisplayBalance {
     pub(crate) spendable: Satoshis,
     pub(crate) confirming: i128,
@@ -175,8 +182,15 @@ pub(crate) fn balance_view(
         .filter(|item| !item.spent)
         .map(|item| item.amount.0 as u128)
         .sum();
+    // While your own send is pending, count its change back as available;
+    // otherwise Available now is the mature confirmed set only.
+    let available = if spent > 0 {
+        spendable + incoming
+    } else {
+        spendable
+    };
     DisplayBalance {
-        spendable: Satoshis((spendable + spent) as u64),
+        spendable: Satoshis(available as u64),
         confirming: incoming as i128 - spent as i128,
         immature: Satoshis(maturing as u64),
         total: Satoshis((spendable + spent + maturing) as u64),

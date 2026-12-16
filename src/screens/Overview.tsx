@@ -35,7 +35,7 @@ export function Overview({ active }: { active: boolean }) {
   };
 
   const balance = overview.data;
-  const balanceText = balance?.balance ?? "…";
+  const balanceText = balance?.total ?? "…";
 
   if (!balance && overview.error) {
     return (
@@ -95,9 +95,10 @@ export function Overview({ active }: { active: boolean }) {
       )}
       {walletState && (
         <p className="max-w-[72ch] text-[13.5px] text-[#4b5338]">
-          Mined coins become spendable after 1,000 blocks. Available now keeps the
-          coins of an outgoing send until it confirms; Confirming nets incoming
-          payments against outgoing ones. Balances come from{" "}
+          Mined coins become spendable after 1,000 blocks. When you send, Available
+          now drops by the amount plus fee right away; payments sent to you stay out
+          of it until they confirm. Confirming nets incoming payments against
+          outgoing ones. Balances come from{" "}
           {walletState.settings.explorer.replace(/^https?:\/\//, "")}; your keys and signing stay on this computer.
         </p>
       )}
