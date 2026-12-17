@@ -43,7 +43,7 @@
   --ink: #edf1e6;
   --muted-ink: #b8bfad;
   --border: #dfe6d2;
-  --shadow: #070807;
+  --shadow: var(--border);
   --lime: #c7ff2e;
   --lime-ink: #0b0b0b;
 }
