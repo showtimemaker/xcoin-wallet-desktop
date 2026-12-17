@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   BalanceData,
@@ -102,6 +103,10 @@ export const systemApi = {
   openUrl: (url: string) => invokeCommand<boolean>("system_open_url", { url }),
   copyText: (text: string) => invokeCommand<boolean>("system_copy_text", { text }),
 };
+
+// Prevents the window from being captured by screen recording / screenshots.
+export const setContentProtected = (enabled: boolean) =>
+  getCurrentWindow().setContentProtected(enabled);
 
 export const cardApi = {
   create: () => invokeCommand<never>("card_create"),

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type * as React from "react";
 import { AuthLayout } from "../components/layout/AuthLayout";
 import { PrimaryButton } from "../components/controls/Button";
@@ -13,7 +13,7 @@ import {
   validateSeed,
   validateSeedGroup,
 } from "../lib/validation";
-import { walletApi } from "../lib/tauri";
+import { setContentProtected, walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 
 export function CreateWallet() {
@@ -24,6 +24,16 @@ export function CreateWallet() {
   const refreshState = useWalletStore((state) => state.refreshState);
   const goUnlocked = useWalletStore((state) => state.goUnlocked);
   const notify = useWalletStore((state) => state.notify);
+
+  // Block screen capture while the seed is on screen; release it when the
+  // confirmation flow ends or the screen unmounts.
+  useEffect(() => {
+    if (!seed) return;
+    setContentProtected(true).catch(() => undefined);
+    return () => {
+      void setContentProtected(false).catch(() => undefined);
+    };
+  }, [seed]);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

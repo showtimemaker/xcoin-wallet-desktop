@@ -8,7 +8,7 @@ import { Select } from "../components/controls/Select";
 import { PageHead } from "../components/PageHead";
 import { SettingRow } from "../components/layout/SettingRow";
 import { validateExplorerUrl, validateUnlockPassphrase } from "../lib/validation";
-import { walletApi } from "../lib/tauri";
+import { setContentProtected, walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 import type { WalletSettings } from "../types/wallet";
 
@@ -17,6 +17,7 @@ export function Settings() {
   const refreshState = useWalletStore((state) => state.refreshState);
   const setScreen = useWalletStore((state) => state.setScreen);
   const notify = useWalletStore((state) => state.notify);
+  const view = useWalletStore((state) => state.view);
   const [settings, setSettings] = useState<WalletSettings>(
     walletState?.settings ?? {
       theme: "system",
@@ -29,6 +30,31 @@ export function Settings() {
   );
   const [seedPass, setSeedPass] = useState("");
   const [seed, setSeed] = useState("");
+
+  // The shell keeps Settings mounted but hidden; clear the seed once the
+  // user navigates away so it is not shown again on return.
+  useEffect(() => {
+    if (view !== "settings") {
+      setSeed("");
+      setSeedPass("");
+    }
+  }, [view]);
+
+  // Block screen capture while the seed is on screen, and always release
+  // the protection when leaving or unmounting.
+  useEffect(() => {
+    const active = seed !== "" && view === "settings";
+    setContentProtected(active).catch((error) => {
+      notify(error instanceof Error ? error.message : String(error), "error");
+    });
+  }, [seed, view, notify]);
+
+  useEffect(
+    () => () => {
+      void setContentProtected(false).catch(() => undefined);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (walletState) {
@@ -184,7 +210,9 @@ export function Settings() {
             />
             <DangerButton className="justify-self-start" type="submit" disabled={!seedPass}>Show seed</DangerButton>
           </form>
-          {seed && <p className="mt-4 break-all border-[3px] border-[#0b0b0b] p-3 font-mono">{seed}</p>}
+          {seed && view === "settings" && (
+            <p className="mt-4 break-all border-[3px] border-[#0b0b0b] p-3 font-mono">{seed}</p>
+          )}
         </SettingRow>
         <SettingRow title="About">
           <p className="text-[13.5px] text-[#4b5338]">XCoin Wallet {walletState?.version}. Open source, MIT licence.</p>
