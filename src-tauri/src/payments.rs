@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tauri::State;
+use xcoin_wallet_rust::coin::DUST_CHANGE_SAT;
 use xcoin_wallet_rust::transaction::estimate_transaction_size;
 use xcoin_wallet_rust::{
     AccountIndex, FeeRate, Network, PrevOut, RpcBackend, Satoshis, Utxo, address_to_script_pubkey,
@@ -11,6 +12,72 @@ use xcoin_wallet_rust::{
 
 use crate::chain::{all_utxos, explorer};
 use crate::state::{AppState, error, ok, snapshot_app_state};
+
+#[derive(Debug)]
+pub(crate) struct SendPlan {
+    pub(crate) inputs: Vec<Utxo>,
+    pub(crate) amount: Satoshis,
+    pub(crate) fee: Satoshis,
+    pub(crate) change: Satoshis,
+}
+
+impl SendPlan {
+    pub(crate) fn outputs(&self) -> usize {
+        if self.change.0 > 0 { 2 } else { 1 }
+    }
+}
+
+/// Picks inputs for `amount`. Normally the fee comes out of the change and the
+/// recipient gets the full amount. When the coins cover the amount but not
+/// amount + fee, everything is swept instead: the remaining XID pays the fee
+/// and the recipient gets `total - fee` in a single output.
+pub(crate) fn plan_send(mature: &[Utxo], amount: Satoshis) -> Result<SendPlan, String> {
+    let fee_rate = FeeRate::sat_per_vb(1);
+    let mut coins = mature.to_vec();
+    coins.sort_by(|a, b| b.amount.cmp(&a.amount));
+    let mut selected = Vec::new();
+    let mut total = Satoshis(0);
+    for utxo in coins {
+        selected.push(utxo);
+        total = total
+            .checked_add(selected.last().unwrap().amount)
+            .unwrap_or(total);
+        let fee = fee_for(selected.len(), 2, fee_rate);
+        let needed = amount
+            .0
+            .checked_add(fee.0)
+            .ok_or_else(|| "amount plus fee overflows".to_string())?;
+        if total.0 >= needed {
+            let change = total
+                .checked_sub(amount)
+                .and_then(|value| value.checked_sub(fee))
+                .unwrap_or(Satoshis(0));
+            return Ok(SendPlan {
+                inputs: selected,
+                amount,
+                fee,
+                change,
+            });
+        }
+    }
+    if !selected.is_empty() && total.0 >= amount.0 {
+        let fee = fee_for(selected.len(), 1, fee_rate);
+        if let Some(sent) = total.checked_sub(fee) {
+            if sent.0 >= DUST_CHANGE_SAT {
+                return Ok(SendPlan {
+                    inputs: selected,
+                    amount: sent,
+                    fee,
+                    change: Satoshis(0),
+                });
+            }
+        }
+    }
+    Err(format!(
+        "insufficient spendable funds: have {} XID",
+        total.to_xid_string()
+    ))
+}
 
 pub(crate) fn validate_send_input(
     destination: &str,
@@ -42,33 +109,11 @@ pub(crate) fn payment_plan_with_mature(
     state: &AppState,
     destination: &str,
     amount_text: &str,
-    mut mature: Vec<Utxo>,
-) -> Result<(Satoshis, Satoshis, Satoshis, usize, u32), String> {
+    mature: Vec<Utxo>,
+) -> Result<SendPlan, String> {
     let amount = xid_to_satoshis(amount_text).map_err(|error| error.to_string())?;
     address_to_script_pubkey(destination, state.network()).map_err(|error| error.to_string())?;
-    mature.sort_by(|a, b| b.amount.cmp(&a.amount));
-    let fee_rate = FeeRate::sat_per_vb(1);
-    let mut selected = Vec::new();
-    let mut total = Satoshis(0);
-    for utxo in mature {
-        selected.push(utxo);
-        total = total
-            .checked_add(selected.last().unwrap().amount)
-            .unwrap_or(total);
-        let fee = fee_for(selected.len(), 2, fee_rate);
-        if total.0 >= amount.0 + fee.0 {
-            let change = total
-                .checked_sub(amount)
-                .and_then(|value| value.checked_sub(fee))
-                .unwrap_or(Satoshis(0));
-            let (_, vsize) = estimate_transaction_size(selected.len(), 2);
-            return Ok((amount, fee, change, selected.len(), vsize as u32));
-        }
-    }
-    Err(format!(
-        "insufficient spendable funds: have {} XID",
-        total.to_xid_string()
-    ))
+    plan_send(&mature, amount)
 }
 
 #[tauri::command]
@@ -90,8 +135,7 @@ pub(crate) async fn payment_preview_send(
     }
     let result = tauri::async_runtime::spawn_blocking(move || {
         let (_, mature, immature, _) = all_utxos(&snapshot)?;
-        let (amount_sats, fee, change, inputs, vsize) =
-            payment_plan_with_mature(&snapshot, &destination, &amount, mature.clone())?;
+        let plan = payment_plan_with_mature(&snapshot, &destination, &amount, mature.clone())?;
         let spendable = mature.iter().fold(Satoshis(0), |sum, utxo| {
             sum.checked_add(utxo.amount).unwrap_or(sum)
         });
@@ -99,23 +143,25 @@ pub(crate) async fn payment_preview_send(
             sum.checked_add(utxo.amount).unwrap_or(sum)
         });
         let balance = spendable.checked_add(maturing).unwrap_or(spendable);
-        Ok::<_, String>((amount_sats, fee, change, inputs, vsize, balance))
+        let (_, vsize) = estimate_transaction_size(plan.inputs.len(), plan.outputs());
+        Ok::<_, String>((plan, vsize as u32, balance))
     })
     .await;
-    let (amount_sats, fee, change, inputs, vsize, balance) = match result {
+    let (plan, vsize, balance) = match result {
         Ok(Ok(value)) => value,
         Ok(Err(message)) => return Ok(error(message)),
         Err(_) => return Ok(error("send preview task was interrupted")),
     };
     let balance_after = balance
-        .checked_sub(amount_sats)
-        .and_then(|value| value.checked_sub(fee))
+        .checked_sub(plan.amount)
+        .and_then(|value| value.checked_sub(plan.fee))
         .unwrap_or(Satoshis(0));
     Ok(ok(json!({
-        "fee": fee.to_xid_string(),
-        "change": change.to_xid_string(),
+        "amount": plan.amount.to_xid_string(),
+        "fee": plan.fee.to_xid_string(),
+        "change": plan.change.to_xid_string(),
         "vsize": vsize,
-        "inputs": inputs,
+        "inputs": plan.inputs.len(),
         "balance_before": balance.to_xid_string(),
         "balance_after": balance_after.to_xid_string()
     })))
@@ -150,44 +196,21 @@ pub(crate) async fn payment_send(
         let amount_sats = xid_to_satoshis(&amount).map_err(|error| error.to_string())?;
         let destination_script = address_to_script_pubkey(&destination, snapshot.network())
             .map_err(|error| error.to_string())?;
-        let (_, mut mature, _, _) = all_utxos(&snapshot)?;
-        mature.sort_by(|a, b| b.amount.cmp(&a.amount));
-        let fee_rate = FeeRate::sat_per_vb(1);
-        let mut selected = Vec::new();
-        let mut total = Satoshis(0);
-        let mut fee = Satoshis(0);
-        let mut change = Satoshis(0);
-        for utxo in mature {
-            selected.push(utxo);
-            total = total
-                .checked_add(selected.last().unwrap().amount)
-                .unwrap_or(total);
-            fee = fee_for(selected.len(), 2, fee_rate);
-            change = total
-                .checked_sub(amount_sats)
-                .and_then(|value| value.checked_sub(fee))
-                .unwrap_or(Satoshis(0));
-            if total.0 >= amount_sats.0 + fee.0 {
-                break;
-            }
+        let (_, mature, _, _) = all_utxos(&snapshot)?;
+        let plan = plan_send(&mature, amount_sats)?;
+        let mut outputs = vec![(destination_script, plan.amount.0)];
+        if plan.change.0 > 0 {
+            outputs.push((public.two_leaf_script_pubkey.clone(), plan.change.0));
         }
-        if total.0 < amount_sats.0 + fee.0 {
-            return Err(format!(
-                "insufficient spendable funds: have {} XID",
-                total.to_xid_string()
-            ));
-        }
-        let mut outputs = vec![(destination_script, amount_sats.0)];
-        if change.0 > 0 {
-            outputs.push((public.two_leaf_script_pubkey.clone(), change.0));
-        }
-        let input_refs: Vec<(&str, u32)> = selected
+        let input_refs: Vec<(&str, u32)> = plan
+            .inputs
             .iter()
             .map(|utxo| (utxo.txid.as_str(), utxo.vout))
             .collect();
         let raw = build_unsigned_transaction(&input_refs, &outputs, 0)
             .map_err(|error| error.to_string())?;
-        let prevouts: Vec<PrevOut> = selected
+        let prevouts: Vec<PrevOut> = plan
+            .inputs
             .iter()
             .map(|utxo| PrevOut {
                 txid: utxo.txid.clone(),
@@ -201,10 +224,10 @@ pub(crate) async fn payment_send(
                 key_index: AccountIndex::new(0).unwrap(),
             })
             .collect();
-        Ok::<_, String>((raw, prevouts, fee))
+        Ok::<_, String>((raw, prevouts, plan.fee, plan.amount))
     })
     .await;
-    let (raw, prevouts, fee) = match plan_result {
+    let (raw, prevouts, fee, sent_amount) = match plan_result {
         Ok(Ok(value)) => value,
         Ok(Err(message)) => return Ok(error(message)),
         Err(_) => return Ok(error("send planning task was interrupted")),
@@ -243,6 +266,7 @@ pub(crate) async fn payment_send(
             Ok(ok(json!({
                 "broadcast": true,
                 "txid": broadcast_txid,
+                "amount": sent_amount.to_xid_string(),
                 "fee": fee.to_xid_string()
             })))
         }

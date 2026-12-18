@@ -1,13 +1,14 @@
 use serde_json::json;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
-use xcoin_wallet_rust::{AccountIndex, Network, Satoshis, Seed, Utxo};
+use xcoin_wallet_rust::{AccountIndex, FeeRate, Network, Satoshis, Seed, Utxo, fee_for};
 
 use crate::chain::{PendingUtxo, balance_view, explorer, parse_pending_utxos, parse_utxo_amount};
 use crate::forum::{
     mine_different_carry_message, mine_different_challenge_message,
     validate_mine_different_login_url,
 };
+use crate::payments::plan_send;
 use crate::state::{
     AppState, IDENTITY_INDEX, default_settings, default_settings_dir, settings_path,
 };
@@ -272,6 +273,46 @@ fn pending(txid: &str, vout: u32, amount: Satoshis, spent: bool) -> PendingUtxo 
         amount,
         spent,
     }
+}
+
+#[test]
+fn plan_send_pays_fee_from_change_when_balance_covers_amount_and_fee() {
+    let mature = vec![
+        utxo("aa", 0, Satoshis(50_000_000)),
+        utxo("bb", 1, Satoshis(60_000_000)),
+    ];
+    let plan = plan_send(&mature, Satoshis(55_000_000)).unwrap();
+    // The 60M coin alone covers 55M + fee, so no second input is pulled in.
+    let fee = fee_for(1, 2, FeeRate::sat_per_vb(1));
+    assert_eq!(plan.inputs.len(), 1);
+    assert_eq!(plan.amount, Satoshis(55_000_000));
+    assert_eq!(plan.fee, fee);
+    assert_eq!(plan.change, Satoshis(60_000_000 - 55_000_000 - fee.0));
+    assert_eq!(plan.outputs(), 2);
+}
+
+#[test]
+fn plan_send_sweeps_full_balance_when_only_fee_remains() {
+    let total = Satoshis(70_000_000);
+    let mature = vec![
+        utxo("aa", 0, Satoshis(30_000_000)),
+        utxo("bb", 1, Satoshis(40_000_000)),
+    ];
+    let plan = plan_send(&mature, total).unwrap();
+    let fee = fee_for(2, 1, FeeRate::sat_per_vb(1));
+    assert_eq!(plan.inputs.len(), 2);
+    assert_eq!(plan.fee, fee);
+    assert_eq!(plan.amount, Satoshis(70_000_000 - fee.0));
+    assert_eq!(plan.change, Satoshis(0));
+    assert_eq!(plan.outputs(), 1);
+    assert_eq!(plan.amount.0 + plan.fee.0, total.0);
+}
+
+#[test]
+fn plan_send_rejects_amount_beyond_balance() {
+    let mature = vec![utxo("aa", 0, Satoshis(70_000_000))];
+    let error = plan_send(&mature, Satoshis(80_000_000)).unwrap_err();
+    assert!(error.contains("insufficient spendable funds"));
 }
 
 #[test]
