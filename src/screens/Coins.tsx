@@ -42,17 +42,17 @@ export function Coins({ active }: { active: boolean }) {
           <tbody>
             {rows.map((row) => (
               <tr key={`${row.txid}:${row.vout}`} className="border-t-2 border-[#0b0b0b]">
-                <td className="p-3 font-mono text-xs">{row.txid.slice(0, 12)}…:{row.vout}</td>
-                <td className="p-3 font-mono text-xs">{row.height ?? "–"}</td>
-                <td className="p-3 font-mono text-xs">{row.confirmations}</td>
-                <td className="p-3 font-mono text-xs">
+                <td className="select-text p-3 font-mono text-xs">{row.txid.slice(0, 12)}…:{row.vout}</td>
+                <td className="select-text p-3 font-mono text-xs">{row.height ?? "–"}</td>
+                <td className="select-text p-3 font-mono text-xs">{row.confirmations}</td>
+                <td className="select-text p-3 font-mono text-xs">
                   {row.spendable
                     ? "Spendable"
                     : row.kind?.startsWith("Pending")
                       ? row.kind
                       : `${row.blocks_to_maturity ?? 0} blocks to go`}
                 </td>
-                <td className="p-3 text-right font-mono text-xs font-bold">{row.amount}</td>
+                <td className="select-text p-3 text-right font-mono text-xs font-bold">{row.amount}</td>
               </tr>
             ))}
           </tbody>

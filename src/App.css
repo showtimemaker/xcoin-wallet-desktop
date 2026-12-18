@@ -67,20 +67,41 @@ body {
 }
 
 button,
+label,
+select,
+summary,
+nav,
+th,
+dt,
+h1,
+h2,
+h3 {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+.select-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.select-none {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button,
 input,
 textarea,
 select {
   font: inherit;
 }
 
-.font-display,
-h1,
-h2,
-h3 {
+.font-display {
   font-family: var(--font-display);
   text-transform: uppercase;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 :root[data-theme="night"] [class~="bg-white"] {

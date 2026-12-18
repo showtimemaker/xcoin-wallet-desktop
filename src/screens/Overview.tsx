@@ -89,7 +89,7 @@ export function Overview({ active }: { active: boolean }) {
       {balance?.address && (
         <section className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 border-[3px] border-[#0b0b0b] bg-white p-4 shadow-[6px_6px_0_#0b0b0b]">
           <span className="select-none inline-block bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Address</span>
-          <span className="break-all font-mono text-sm">{balance.address}</span>
+          <span className="select-text break-all font-mono text-sm">{balance.address}</span>
           <SmallButton onClick={() => copy(balance.address ?? "")}>Copy</SmallButton>
         </section>
       )}

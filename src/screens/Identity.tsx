@@ -51,9 +51,9 @@ export function Identity({ active }: { active: boolean }) {
           <XidMark className="h-[180px] w-[180px] border-[3px] border-[#c7ff2e]" />
         </div>
         <div className="grid content-start gap-4 p-6">
-          <span className="inline-block w-fit bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Your XID identity</span>
+          <span className="select-none inline-block w-fit bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Your XID identity</span>
           <h3 className="font-display text-[30px]">Key number 100,000,000</h3>
-          <p className="break-all font-mono text-sm">{data?.identity ?? "…"}</p>
+          <p className="select-text break-all font-mono text-sm">{data?.identity ?? "…"}</p>
           {identity.error && data && (
             <p className="text-sm text-[#d6262f]">Showing the last result. Refresh failed: {identity.error}</p>
           )}

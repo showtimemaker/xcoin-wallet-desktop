@@ -149,9 +149,9 @@ export function Send({ active = false }: { active?: boolean }) {
               <>
                 <h3 className="p-5 font-display text-[30px]">Sent</h3>
                 <div className="grid gap-2 border-y-[3px] border-[#0b0b0b] p-5">
-                  <div className="flex justify-between"><span>Amount</span><b>{sent.amount} XID</b></div>
-                  <div className="flex justify-between"><span>Fee</span><b>{sent.fee} XID</b></div>
-                  <div className="break-all"><span>Transaction</span><b className="ml-2 font-mono text-xs">{sent.txid}</b></div>
+                  <div className="flex justify-between"><span className="select-none">Amount</span><b className="select-text">{sent.amount} XID</b></div>
+                  <div className="flex justify-between"><span className="select-none">Fee</span><b className="select-text">{sent.fee} XID</b></div>
+                  <div className="break-all"><span className="select-none">Transaction</span><b className="select-text ml-2 font-mono text-xs">{sent.txid}</b></div>
                 </div>
               </>
             ) : (
@@ -169,7 +169,7 @@ export function Send({ active = false }: { active?: boolean }) {
                   ].map(([label, value]) => (
                     <div key={label} className="flex justify-between gap-3 border-b-2 border-[#0b0b0b] px-5 py-3 last:border-b-0">
                       <dt className="font-mono text-[11px] font-semibold uppercase text-[#4b5338]">{label}</dt>
-                      <dd className="break-all text-right font-mono text-sm">{value}</dd>
+                      <dd className="select-text break-all text-right font-mono text-sm">{value}</dd>
                     </div>
                   ))}
                 </dl>

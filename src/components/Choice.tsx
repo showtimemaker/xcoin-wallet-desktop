@@ -16,7 +16,7 @@ export function Choice({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`grid gap-1 border-[3px] p-[18px] text-left ${
+      className={`select-none grid gap-1 border-[3px] p-[18px] text-left ${
         lime
           ? "border-[var(--border)] bg-[var(--lime)] text-[var(--lime-ink)]"
           : "border-[var(--border)] bg-[var(--surface-bg)] text-[var(--ink)]"

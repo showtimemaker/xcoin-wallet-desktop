@@ -191,7 +191,7 @@ export function Settings() {
           </form>
         </SettingRow>
         <SettingRow title="Wallet file">
-          <p className="break-all font-mono text-sm">{walletState?.file}</p>
+          <p className="select-text break-all font-mono text-sm">{walletState?.file}</p>
           <div className="mt-3 flex gap-3">
             <SmallButton onClick={backup}>Back up the file</SmallButton>
             <SmallButton onClick={openAnother}>Open another</SmallButton>
@@ -211,7 +211,7 @@ export function Settings() {
             <DangerButton className="justify-self-start" type="submit" disabled={!seedPass}>Show seed</DangerButton>
           </form>
           {seed && view === "settings" && (
-            <p className="mt-4 break-all border-[3px] border-[#0b0b0b] p-3 font-mono">{seed}</p>
+            <p className="select-text mt-4 break-all border-[3px] border-[#0b0b0b] p-3 font-mono">{seed}</p>
           )}
         </SettingRow>
         <SettingRow title="About">

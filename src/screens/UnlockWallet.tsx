@@ -56,7 +56,7 @@ export function UnlockWallet() {
       </section>
       <section className="flex flex-col gap-[18px] p-10">
         <h2 className="font-display text-[40px]">Unlock</h2>
-        <p className="break-all font-mono text-xs text-[#4b5338]">{walletState.file}</p>
+        <p className="select-text break-all font-mono text-xs text-[#4b5338]">{walletState.file}</p>
         <form onSubmit={submit} className="grid gap-4">
           <Field
             name="pw"

@@ -80,7 +80,7 @@ export function CreateWallet() {
           {groups.map((group, index) => (
             <div key={index} className="border-b-2 border-r-2 border-[#0b0b0b] p-3">
               <i className="block font-mono text-[10px] text-[#4b5338] not-italic">{String(index + 1).padStart(2, "0")}</i>
-              <b className="font-mono text-lg">{group}</b>
+              <b className="select-text font-mono text-lg">{group}</b>
             </div>
           ))}
         </div>
