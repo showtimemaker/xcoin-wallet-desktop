@@ -155,6 +155,7 @@ describe("walletApi", () => {
 
   it("passes payment preview arguments to Tauri", async () => {
     const preview = {
+      amount: "100",
       fee: "100",
       change: "900",
       vsize: 200,

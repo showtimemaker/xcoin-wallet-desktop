@@ -403,6 +403,24 @@ pub(crate) fn wallet_reveal_seed(state: State<'_, Mutex<AppState>>, passphrase: 
 }
 
 #[tauri::command]
+pub(crate) fn wallet_check_passphrase(
+    state: State<'_, Mutex<AppState>>,
+    passphrase: String,
+) -> Value {
+    if let Err(message) = validate_unlock_passphrase(&passphrase) {
+        return error(message);
+    }
+    let state = state.lock().unwrap();
+    if state.wallet.is_none() {
+        return error("The wallet is locked.");
+    }
+    if state.passphrase.as_deref() != Some(passphrase.as_str()) {
+        return error("That passphrase does not open this wallet.");
+    }
+    ok(json!(true))
+}
+
+#[tauri::command]
 pub(crate) fn wallet_get_receive_address(state: State<'_, Mutex<AppState>>, index: u32) -> Value {
     if index != 0 {
         return error("only account index 0 is a payment address");

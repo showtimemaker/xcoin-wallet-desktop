@@ -60,6 +60,7 @@ export type IdentityData = {
 };
 
 export type SendPreview = {
+  amount: string;
   fee: string;
   change: string;
   vsize: number;
@@ -71,6 +72,7 @@ export type SendPreview = {
 export type SentData = {
   broadcast: boolean;
   txid: string;
+  amount: string;
   fee: string;
 };
 

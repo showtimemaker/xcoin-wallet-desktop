@@ -146,7 +146,7 @@ export function WalletShell() {
             <Receive active={view === "receive"} />
           </div>
           <div aria-hidden={view !== "send"} className={view === "send" ? "grid gap-6" : "hidden"}>
-            <Send />
+            <Send active={view === "send"} />
           </div>
           <div aria-hidden={view !== "coins"} className={view === "coins" ? "grid gap-6" : "hidden"}>
             <Coins active={view === "coins"} />

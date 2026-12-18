@@ -65,6 +65,8 @@ export const walletApi = {
   lock: () => invokeCommand<boolean>("wallet_lock"),
   revealSeed: (passphrase: string) =>
     invokeCommand<string>("wallet_reveal_seed", { passphrase }),
+  checkPassphrase: (passphrase: string) =>
+    invokeCommand<boolean>("wallet_check_passphrase", { passphrase }),
   getReceiveAddress: (index = 0) =>
     invokeCommand<ReceiveData>("wallet_get_receive_address", { index }),
   getIdentity: () => invokeCommand<IdentityData>("wallet_get_identity"),

@@ -1,25 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type * as React from "react";
 import { DangerButton, PrimaryButton } from "../components/controls/Button";
 import { Checkbox } from "../components/controls/Checkbox";
 import { Field } from "../components/controls/Input";
 import { PageHead } from "../components/PageHead";
-import { validateAddress, validateAmount, validateCheckbox } from "../lib/validation";
-import { paymentApi } from "../lib/tauri";
+import { validateAddress, validateAmount, validateCheckbox, validateUnlockPassphrase } from "../lib/validation";
+import { paymentApi, walletApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 import type { SendPreview, SentData } from "../types/wallet";
 
-export function Send() {
+export function Send({ active = false }: { active?: boolean }) {
   const walletState = useWalletStore((state) => state.walletState);
+  const overview = useWalletStore((state) => state.overview);
   const notify = useWalletStore((state) => state.notify);
   const refreshOverview = useWalletStore((state) => state.refreshOverview);
   const refreshCoins = useWalletStore((state) => state.refreshCoins);
   const [preview, setPreview] = useState<SendPreview | null>(null);
   const [sent, setSent] = useState<SentData | null>(null);
-  const [values, setValues] = useState({ to: "", amount: "" });
+  const [values, setValues] = useState({ to: "", amount: "", password: "" });
+  const [passwordOk, setPasswordOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const networkPrefix = walletState?.settings.hrp === "txa" ? "txa" : "xpa";
+
+  useEffect(() => {
+    if (active) {
+      setPasswordOk(false);
+      setPreview(null);
+      setSent(null);
+      setSure(false);
+      void refreshOverview();
+    }
+  }, [active, refreshOverview]);
 
   const review = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -31,6 +43,13 @@ export function Send() {
     setSent(null);
     setSure(false);
     try {
+      if (!passwordOk) {
+        const passwordError = validateUnlockPassphrase(values.password);
+        if (passwordError) return notify(passwordError, "error");
+        await walletApi.checkPassphrase(values.password);
+        setValues((old) => ({ ...old, password: "" }));
+        setPasswordOk(true);
+      }
       const result = await paymentApi.previewSend(values.to, values.amount);
       setPreview(result);
     } catch (error) {
@@ -53,6 +72,7 @@ export function Send() {
       const result = await paymentApi.send(values.to, values.amount);
       setSent(result);
       notify("Sent. It confirms in the next blocks.", "ok");
+      setPasswordOk(false);
       await Promise.all([refreshOverview(), refreshCoins()]);
     } catch (error) {
       notify(error instanceof Error ? error.message : String(error), "error");
@@ -72,6 +92,7 @@ export function Send() {
             value={values.to}
             onChange={(value) => {
               setValues((old) => ({ ...old, to: value }));
+              setPasswordOk(false);
               setPreview(null);
               setSent(null);
               setSure(false);
@@ -89,6 +110,7 @@ export function Send() {
             value={values.amount}
             onChange={(value) => {
               setValues((old) => ({ ...old, amount: value }));
+              setPasswordOk(false);
               setPreview(null);
               setSent(null);
               setSure(false);
@@ -97,7 +119,23 @@ export function Send() {
             inputMode="decimal"
             maxLength={32}
             validator={validateAmount}
+            hint={
+              overview.data
+                ? `Available now: ${overview.data.spendable} XID`
+                : undefined
+            }
           />
+          {!passwordOk && (
+            <Field
+              name="password"
+              label="Wallet password"
+              type="password"
+              value={values.password}
+              onChange={(value) => setValues((old) => ({ ...old, password: value }))}
+              autoComplete="current-password"
+              validator={validateUnlockPassphrase}
+            />
+          )}
           <PrimaryButton className="justify-self-start" type="submit" disabled={busy}>
             {busy ? "Checking…" : "Review →"}
           </PrimaryButton>
@@ -111,7 +149,7 @@ export function Send() {
               <>
                 <h3 className="p-5 font-display text-[30px]">Sent</h3>
                 <div className="grid gap-2 border-y-[3px] border-[#0b0b0b] p-5">
-                  <div className="flex justify-between"><span>Amount</span><b>{values.amount} XID</b></div>
+                  <div className="flex justify-between"><span>Amount</span><b>{sent.amount} XID</b></div>
                   <div className="flex justify-between"><span>Fee</span><b>{sent.fee} XID</b></div>
                   <div className="break-all"><span>Transaction</span><b className="ml-2 font-mono text-xs">{sent.txid}</b></div>
                 </div>
@@ -122,7 +160,7 @@ export function Send() {
                 <dl className="border-y-[3px] border-[#0b0b0b]">
                   {[
                     ["To", values.to],
-                    ["Amount", `${values.amount} XID`],
+                    ["Amount", `${preview.amount} XID`],
                     ["Network fee", `${preview.fee} XID`],
                     ["Change back to you", `${preview.change} XID`],
                     ["Size", `${preview.vsize} vB · ${preview.inputs} inputs`],
@@ -141,7 +179,7 @@ export function Send() {
                     checked={sure}
                     disabled={busy}
                     onChange={(event) => setSure(event.target.checked)}
-                    label={`Send ${values.amount} XID to this address. Sent XID cannot be called back.`}
+                    label={`Send ${preview.amount} XID to this address. Sent XID cannot be called back.`}
                   />
                   <DangerButton className="justify-self-start" disabled={!sure || busy} onClick={sendNow}>
                     {busy ? "Signing and sending…" : "Send now"}
