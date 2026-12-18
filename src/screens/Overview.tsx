@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SmallButton } from "../components/controls/Button";
 import { PageHead } from "../components/PageHead";
 import { systemApi } from "../lib/tauri";
@@ -35,7 +35,7 @@ export function Overview({ active }: { active: boolean }) {
   };
 
   const balance = overview.data;
-  const balanceText = balance?.total ?? "…";
+  const balanceText = balance?.total ?? "";
 
   if (!balance && overview.error) {
     return (
@@ -67,9 +67,9 @@ export function Overview({ active }: { active: boolean }) {
       <section className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] border-[3px] border-[#0b0b0b] bg-white shadow-[6px_6px_0_#0b0b0b] max-[1000px]:grid-cols-1">
         <div className="balance-hero border-r-[3px] border-[#0b0b0b] bg-[#c7ff2e] p-6 max-[1000px]:border-r-0 max-[1000px]:border-b-[3px]">
           <span className="select-none inline-block bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Balance</span>
-          <div className="mt-4 grid min-w-0 gap-2">
-            <b className="min-w-0 overflow-hidden whitespace-nowrap text-[92px] leading-[0.85] text-left font-display select-text" title={balanceText}>{balanceText}</b>
-            <span className="select-none font-mono text-[22px] font-bold">XID</span>
+          <div className="mt-4 flex min-w-0 items-baseline gap-3">
+            <BalanceValue value={balanceText} />
+            <span className="select-none shrink-0 font-mono text-[22px] font-bold">XID</span>
           </div>
         </div>
         <dl className="grid grid-auto-rows-fr">
@@ -103,5 +103,70 @@ export function Overview({ active }: { active: boolean }) {
         </p>
       )}
     </>
+  );
+}
+
+function BalanceValue({ value }: { value: string }) {
+  const balanceValueRef = useRef<HTMLBRElement>(null);
+  const [displayValue, setDisplayValue] = useState(value);
+
+  useEffect(() => {
+    const element = balanceValueRef.current;
+    if (!element) return;
+
+    setDisplayValue(value);
+
+    const fitBalanceValue = () => {
+      const availableWidth = element.clientWidth;
+      if (!availableWidth) return;
+
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) return;
+
+      const style = getComputedStyle(element);
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+
+      if (context.measureText(value).width <= availableWidth) {
+        setDisplayValue(value);
+        return;
+      }
+
+      const characters = Array.from(value);
+      let low = 0;
+      let high = characters.length;
+
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        const candidate = characters.slice(0, middle).join("");
+
+        if (context.measureText(candidate).width <= availableWidth) {
+          low = middle;
+        } else {
+          high = middle - 1;
+        }
+      }
+
+      setDisplayValue(characters.slice(0, low).join(""));
+    };
+
+    const frame = window.requestAnimationFrame(fitBalanceValue);
+    const observer = new ResizeObserver(fitBalanceValue);
+    observer.observe(element);
+    void document.fonts.ready.then(fitBalanceValue);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [value]);
+
+  return (
+    <b
+      ref={balanceValueRef}
+      className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[92px] leading-[0.85] text-left font-display select-text"
+      title={value}
+    >
+      {displayValue}
+    </b>
   );
 }
