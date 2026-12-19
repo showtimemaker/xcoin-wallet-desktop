@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { PrimaryButton, SmallButton } from "../components/controls/Button";
 import { PageHead } from "../components/PageHead";
-import { XidMark } from "../components/XidMark";
+import { XidIdenticon } from "../components/XidIdenticon";
 import { forumApi, systemApi } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 
@@ -46,9 +46,9 @@ export function Identity({ active }: { active: boolean }) {
       {identity.error && !data && (
         <div className="border-[3px] border-[#d6262f] bg-white p-4 text-sm">{identity.error}</div>
       )}
-      <section className="grid grid-cols-[auto_minmax(0,1fr)] border-[3px] border-[#0b0b0b] bg-white shadow-[6px_6px_0_#0b0b0b] max-[1000px]:grid-cols-1">
-        <div className="grid h-full w-auto aspect-square place-items-center border-r-[3px] border-[#0b0b0b] bg-[#0b0f1a] p-3 max-[1000px]:h-auto max-[1000px]:w-full max-[1000px]:border-r-0 max-[1000px]:border-b-[3px]">
-          <XidMark className="h-[180px] w-[180px] border-[3px] border-[#c7ff2e]" />
+      <section className="grid grid-cols-[300px_minmax(0,1fr)] border-[3px] border-[#0b0b0b] bg-white shadow-[6px_6px_0_#0b0b0b] max-[1000px]:grid-cols-1">
+        <div className="grid h-full min-h-[300px] w-full place-items-center border-r-[3px] border-[#0b0b0b] bg-white p-[12px] max-[1000px]:h-auto max-[1000px]:min-h-0 max-[1000px]:w-full max-[1000px]:border-r-0 max-[1000px]:border-b-[3px]">
+          <XidIdenticon identity={data?.identity} className="h-[270px] w-[270px] max-[420px]:h-[220px] max-[420px]:w-[220px]" />
         </div>
         <div className="grid content-start gap-4 p-6">
           <span className="select-none inline-block w-fit bg-[#0b0b0b] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#c7ff2e]">Your XID identity</span>
