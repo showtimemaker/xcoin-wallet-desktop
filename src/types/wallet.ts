@@ -9,6 +9,7 @@ export type WalletSettings = {
   file: string;
   auto_lock_minutes: number;
   lock_on_background: boolean;
+  auto_update: boolean;
 };
 
 export type WalletState = {

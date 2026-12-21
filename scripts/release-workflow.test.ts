@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const workflow = readFileSync(path.join(process.cwd(), ".github/workflows/release.yml"), "utf8");
 const artifactScript = path.join(process.cwd(), "scripts", "prepare-release-artifacts.mjs");
+const tauriConfig = JSON.parse(
+  readFileSync(path.join(process.cwd(), "src-tauri/tauri.conf.json"), "utf8"),
+);
 const stageScript = workflow.match(/- name: Stage Linux artifacts\n[\s\S]*?        run: \|\n((?:          .*\n)+)/)?.[1]
   .replace(/^          /gm, "")
   .replaceAll("${{ matrix.target }}", "test-target");
@@ -39,6 +42,17 @@ describe("release metadata", () => {
     expect(workflow).toContain("codesign --verify --deep --strict");
     expect(workflow).toContain("xcrun notarytool submit");
     expect(workflow).toContain("xcrun stapler staple");
+  });
+
+  it("configures signed Tauri updater artifacts and GitHub endpoints", () => {
+    expect(tauriConfig.bundle.createUpdaterArtifacts).toBe(true);
+    expect(tauriConfig.plugins.updater.pubkey).toBeTruthy();
+    expect(tauriConfig.plugins.updater.endpoints[0]).toContain(
+      "latest-{{target}}-{{arch}}.json",
+    );
+    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY");
+    expect(workflow).toContain("Validate updater signing configuration");
+    expect(workflow).toContain("latest-*.json");
   });
 });
 
@@ -129,6 +143,36 @@ describe("release artifact names", () => {
       );
       expect(readdirSync(directory)).toEqual([fileName]);
     }
+  });
+
+  it("creates a signed macOS updater manifest", () => {
+    const target = "aarch64-apple-darwin";
+    createBundle(target, "dmg", "XCoin-Wallet.dmg");
+    createBundle(target, "macos", "XCoin-Wallet.app.tar.gz");
+    createBundle(target, "macos", "XCoin-Wallet.app.tar.gz.sig");
+
+    execFileSync(
+      process.execPath,
+      [artifactScript, "macos", "arm64", "0.1.0", target],
+      { cwd: fixture, encoding: "utf8" },
+    );
+
+    const bundle = path.join(
+      fixture,
+      "src-tauri",
+      "target",
+      target,
+      "release",
+      "bundle",
+    );
+    const manifest = JSON.parse(
+      readFileSync(path.join(bundle, "latest-darwin-aarch64.json"), "utf8"),
+    );
+    expect(manifest.version).toBe("0.1.0");
+    expect(manifest.url).toContain(
+      "XCoin-Wallet-v0.1.0-macOS-arm64-updater.app.tar.gz",
+    );
+    expect(manifest.signature).toBeTruthy();
   });
 });
 

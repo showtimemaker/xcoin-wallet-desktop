@@ -70,6 +70,14 @@ pub(crate) fn validate_lock_on_background(value: &str) -> Result<bool, String> {
     }
 }
 
+pub(crate) fn validate_auto_update(value: &str) -> Result<bool, String> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err("automatic update setting must be true or false".to_string()),
+    }
+}
+
 pub(crate) fn next_available_wallet_path(directory: &Path, prefix: &str) -> PathBuf {
     let base = directory.join(format!("{prefix}.mmm"));
     if !base.exists() {
@@ -138,6 +146,7 @@ pub(crate) fn wallet_update_setting(
         "file",
         "auto_lock_minutes",
         "lock_on_background",
+        "auto_update",
     ]
     .contains(&key.as_str())
     {
@@ -170,12 +179,21 @@ pub(crate) fn wallet_update_setting(
             Err(message) => return error(message),
         }
     }
+    if key == "auto_update" {
+        match validate_auto_update(&value) {
+            Ok(enabled) => state.settings[key.as_str()] = json!(enabled),
+            Err(message) => return error(message),
+        }
+    }
     if key == "explorer" {
         if let Err(message) = validate_external_http_url(&value) {
             return error(message);
         }
         state.settings[key.as_str()] = json!(value);
-    } else if key != "auto_lock_minutes" && key != "lock_on_background" {
+    } else if key != "auto_lock_minutes"
+        && key != "lock_on_background"
+        && key != "auto_update"
+    {
         state.settings[key.as_str()] = json!(value);
     }
     if key == "file" || key == "hrp" {

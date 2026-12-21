@@ -193,6 +193,17 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Validate updater signing configuration
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+            echo "TAURI_SIGNING_PRIVATE_KEY is required to publish signed updater artifacts." >&2
+            exit 1
+          fi
+
       - name: Build Tauri bundles
         shell: bash
         env:
@@ -203,6 +214,8 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           read -r -a BUNDLE_ARGS <<< "${{ matrix.bundles }}"
@@ -288,12 +301,25 @@ jobs:
             "${{ needs.prepare.outputs.version }}" \
             "${{ matrix.target }}"
 
+      - name: Validate updater manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest_count="$(find "src-tauri/target/${{ matrix.target }}/release/bundle" -maxdepth 1 -name 'latest-*.json' -type f | wc -l | tr -d ' ')"
+          if [[ "$manifest_count" != "1" ]]; then
+            echo "Expected exactly one updater manifest, found ${manifest_count}" >&2
+            exit 1
+          fi
+
       - name: Upload macOS artifacts
         if: matrix.os == 'macos'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: macos-${{ contains(matrix.target, 'aarch64') && 'arm64' || 'x64' }}
-          path: src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz*
+            src-tauri/target/${{ matrix.target }}/release/bundle/latest-*.json
           if-no-files-found: error
           retention-days: 14
 
@@ -302,7 +328,9 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: windows-${{ contains(matrix.target, 'aarch64') && 'arm64' || 'x64' }}
-          path: src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*
+            src-tauri/target/${{ matrix.target }}/release/bundle/latest-*.json
           if-no-files-found: error
           retention-days: 14
 
@@ -312,9 +340,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/linux-packages"
+          shopt -s nullglob
+          for format in deb rpm appimage; do
+            if [[ "$format" == "appimage" ]]; then
+              glob="src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage"
+            else
+              glob="src-tauri/target/${{ matrix.target }}/release/bundle/${format}/*.${format}"
+            fi
+            if ! compgen -G "$glob" >/dev/null; then
+              echo "Missing ${format} bundle" >&2
+              exit 1
+            fi
+          done
           cp src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb \
             src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm \
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage \
+            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage.tar.gz* \
+            src-tauri/target/${{ matrix.target }}/release/bundle/latest-*.json \
             "$RUNNER_TEMP/linux-packages/"
 
       - name: Upload Linux artifacts

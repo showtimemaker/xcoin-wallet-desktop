@@ -97,7 +97,8 @@ pub(crate) fn default_settings() -> Value {
         "hrp": "xpa",
         "file": default_wallet_path().to_string_lossy(),
         "auto_lock_minutes": 0,
-        "lock_on_background": true
+        "lock_on_background": true,
+        "auto_update": true
     })
 }
 

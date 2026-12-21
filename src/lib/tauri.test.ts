@@ -39,6 +39,7 @@ describe("walletApi", () => {
         file: "/tmp/wallet.mmm",
         auto_lock_minutes: 0,
         lock_on_background: true,
+        auto_update: true,
       },
       identity_index: 99_999_999,
       version: "2.0.0",
@@ -65,6 +66,7 @@ describe("walletApi", () => {
         file: "/tmp/wallet.mmm",
         auto_lock_minutes: 15,
         lock_on_background: true,
+        auto_update: true,
       },
     });
 
@@ -80,6 +82,12 @@ describe("walletApi", () => {
     expect(mockedInvoke).toHaveBeenLastCalledWith("wallet_update_setting", {
       key: "lock_on_background",
       value: "true",
+    });
+
+    await walletApi.updateSetting("auto_update", "false");
+    expect(mockedInvoke).toHaveBeenLastCalledWith("wallet_update_setting", {
+      key: "auto_update",
+      value: "false",
     });
   });
 
@@ -106,6 +114,7 @@ describe("walletApi", () => {
           file: "/tmp/another.mmm",
           auto_lock_minutes: 0,
           lock_on_background: true,
+          auto_update: true,
         },
       });
 

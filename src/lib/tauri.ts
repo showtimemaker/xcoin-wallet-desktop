@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check as checkForUpdate } from "@tauri-apps/plugin-updater";
+import type { DownloadEvent, Update } from "@tauri-apps/plugin-updater";
 import type {
   BalanceData,
   CoinRow,
@@ -33,7 +36,8 @@ export type WalletSettingKey =
   | "hrp"
   | "file"
   | "auto_lock_minutes"
-  | "lock_on_background";
+  | "lock_on_background"
+  | "auto_update";
 
 export const walletApi = {
   getState: () => invokeCommand<WalletState>("wallet_get_state"),
@@ -121,4 +125,32 @@ export const cardApi = {
 
 export const forumApi = {
   signIn: () => invokeCommand<ForumSignInResult>("forum_sign_in"),
+};
+
+export type UpdateInfo = {
+  version: string;
+  currentVersion: string;
+  body: string | null;
+  date: string | null;
+};
+
+let pendingUpdate: Update | null = null;
+
+export const updateApi = {
+  check: async (): Promise<UpdateInfo | null> => {
+    pendingUpdate?.close().catch(() => undefined);
+    pendingUpdate = await checkForUpdate();
+    if (!pendingUpdate) return null;
+    return {
+      version: pendingUpdate.version,
+      currentVersion: pendingUpdate.currentVersion,
+      body: pendingUpdate.body ?? null,
+      date: pendingUpdate.date?.toString() ?? null,
+    };
+  },
+  downloadAndInstall: async (onEvent?: (event: DownloadEvent) => void) => {
+    if (!pendingUpdate) throw new Error("No update is ready");
+    await pendingUpdate.downloadAndInstall(onEvent);
+  },
+  relaunch,
 };

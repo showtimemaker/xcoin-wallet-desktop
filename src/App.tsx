@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import "./App.css";
 import { WalletShell } from "./components/WalletShell";
 import { CreateWallet, RestoreWallet } from "./screens/AuthScreens";
 import { UnlockWallet } from "./screens/UnlockWallet";
 import { Welcome } from "./screens/Welcome";
 import { useWalletStore } from "./store/walletStore";
+import { updateApi } from "./lib/tauri";
 
 function App() {
   const screen = useWalletStore((state) => state.screen);
@@ -13,6 +14,7 @@ function App() {
   const refreshState = useWalletStore((state) => state.refreshState);
   const setScreen = useWalletStore((state) => state.setScreen);
   const notify = useWalletStore((state) => state.notify);
+  const autoUpdateStarted = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -32,6 +34,22 @@ function App() {
       mounted = false;
     };
   }, [notify, refreshState, setScreen]);
+
+  useEffect(() => {
+    if (!walletState || autoUpdateStarted.current) return;
+    if (!walletState.settings.auto_update) return;
+
+    autoUpdateStarted.current = true;
+    updateApi.check()
+      .then((update) => {
+        if (!update) return;
+        notify(`Updating XCoin Wallet to ${update.version}`, "ok");
+        return updateApi.downloadAndInstall().then(() => updateApi.relaunch());
+      })
+      .catch((error) => {
+        notify(error instanceof Error ? error.message : String(error), "error");
+      });
+  }, [notify, walletState]);
 
   const theme = walletState?.settings.theme ?? "system";
   useEffect(() => {

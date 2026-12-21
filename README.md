@@ -61,6 +61,24 @@ Examples:
 - `XCoin-Wallet-v0.1.0-Windows-x64-setup.exe`
 - `XCoin-Wallet-v0.1.0-Linux-x64.AppImage`
 
+### Automatic updates
+
+The desktop app checks GitHub Releases for signed updater artifacts at startup
+and under **Settings > Updates**. Update packages are generated for macOS,
+Windows, and Linux and verified with the public key in
+`src-tauri/tauri.conf.json` before installation.
+
+Automatic download and installation can be enabled or disabled in
+**Settings > Updates**. It is enabled by default for new installations.
+
+Configure these repository secrets before publishing a release:
+
+- `TAURI_SIGNING_PRIVATE_KEY`: the unencrypted or encrypted Minisign private key.
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: required only when the private key is encrypted.
+
+The GitHub Actions release workflow refuses to publish when the private signing
+key is missing. Keep the private key and password out of source control.
+
 ## Development
 
 Install dependencies and start the Tauri development app:

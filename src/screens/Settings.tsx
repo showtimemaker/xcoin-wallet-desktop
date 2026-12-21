@@ -8,7 +8,8 @@ import { Select } from "../components/controls/Select";
 import { PageHead } from "../components/PageHead";
 import { SettingRow } from "../components/layout/SettingRow";
 import { validateExplorerUrl, validateUnlockPassphrase } from "../lib/validation";
-import { setContentProtected, walletApi } from "../lib/tauri";
+import { setContentProtected, updateApi, walletApi } from "../lib/tauri";
+import type { UpdateInfo } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 import type { WalletSettings } from "../types/wallet";
 
@@ -26,10 +27,14 @@ export function Settings() {
       file: "",
       auto_lock_minutes: 0,
       lock_on_background: true,
+      auto_update: true,
     },
   );
   const [seedPass, setSeedPass] = useState("");
   const [seed, setSeed] = useState("");
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateDownloading, setUpdateDownloading] = useState(false);
 
   // The shell keeps Settings mounted but hidden; clear the seed once the
   // user navigates away so it is not shown again on return.
@@ -62,12 +67,19 @@ export function Settings() {
         ...walletState.settings,
         auto_lock_minutes: walletState.settings.auto_lock_minutes ?? 0,
         lock_on_background: walletState.settings.lock_on_background ?? true,
+        auto_update: walletState.settings.auto_update ?? true,
       });
     }
   }, [walletState]);
 
   const setSetting = async (
-    key: "theme" | "hrp" | "explorer" | "auto_lock_minutes" | "lock_on_background",
+    key:
+      | "theme"
+      | "hrp"
+      | "explorer"
+      | "auto_lock_minutes"
+      | "lock_on_background"
+      | "auto_update",
     value: string,
   ) => {
     try {
@@ -110,6 +122,31 @@ export function Settings() {
       setScreen(next.unlocked ? "shell" : "unlock");
     } catch (error) {
       notify(error instanceof Error ? error.message : String(error), "error");
+    }
+  };
+
+  const checkForUpdate = async () => {
+    setUpdateChecking(true);
+    try {
+      const available = await updateApi.check();
+      setUpdate(available);
+    } catch (error) {
+      setUpdate(null);
+      notify(error instanceof Error ? error.message : String(error), "error");
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const installUpdate = async () => {
+    setUpdateDownloading(true);
+    try {
+      await updateApi.downloadAndInstall();
+      await updateApi.relaunch();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error), "error");
+    } finally {
+      setUpdateDownloading(false);
     }
   };
 
@@ -213,6 +250,28 @@ export function Settings() {
           {seed && view === "settings" && (
             <p className="select-text mt-4 break-all border-[3px] border-[#0b0b0b] p-3 font-mono">{seed}</p>
           )}
+        </SettingRow>
+        <SettingRow title="Updates">
+          <div className="grid gap-3">
+            <Checkbox
+              name="auto-update"
+              checked={settings.auto_update}
+              onChange={(event) =>
+                setSetting("auto_update", event.target.checked ? "true" : "false")
+              }
+              label={<span>Automatically download and install updates</span>}
+            />
+            <div className="flex gap-3">
+              <SmallButton onClick={checkForUpdate} disabled={updateChecking || updateDownloading}>
+                {updateChecking ? "Checking..." : "Check for updates"}
+              </SmallButton>
+              {update && (
+                <SmallButton onClick={installUpdate} disabled={updateDownloading}>
+                  {updateDownloading ? "Updating..." : `Update to ${update.version}`}
+                </SmallButton>
+              )}
+            </div>
+          </div>
         </SettingRow>
         <SettingRow title="About">
           <p className="text-[13.5px] text-[#4b5338]">XCoin Wallet {walletState?.version}. Open source, MIT licence.</p>

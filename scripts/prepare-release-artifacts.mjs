@@ -83,4 +83,66 @@ for (const specification of specifications) {
   }
 }
 
+const updaterSpecifications =
+  rawOs === "macos"
+    ? { directory: "macos", extensions: [".app.tar.gz"] }
+    : rawOs === "windows"
+      ? { directory: "nsis", extensions: [".nsis.zip", ".zip"] }
+      : { directory: "appimage", extensions: [".AppImage.tar.gz"] };
+
+const updaterDirectory = path.join(bundleRoot, updaterSpecifications.directory);
+if (fs.existsSync(updaterDirectory)) {
+  const updaterFiles = fs
+    .readdirSync(updaterDirectory, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .filter((fileName) =>
+      updaterSpecifications.extensions.some((extension) =>
+        fileName.toLowerCase().endsWith(extension.toLowerCase()),
+      ),
+    );
+
+  for (const fileName of updaterFiles) {
+    const signatureName = `${fileName}.sig`;
+    const signaturePath = path.join(updaterDirectory, signatureName);
+    if (!fs.existsSync(signaturePath)) continue;
+
+    const updaterSuffix =
+      rawOs === "macos"
+        ? "-updater.app.tar.gz"
+        : rawOs === "windows"
+          ? "-updater.nsis.zip"
+          : "-updater.AppImage.tar.gz";
+    const updaterName = `${prefix}${updaterSuffix}`;
+    const updaterPath = path.join(updaterDirectory, updaterName);
+    const sourcePath = path.join(updaterDirectory, fileName);
+    if (sourcePath !== updaterPath) {
+      fs.renameSync(sourcePath, updaterPath);
+    }
+    fs.renameSync(
+      signaturePath,
+      path.join(updaterDirectory, `${updaterName}.sig`),
+    );
+
+    const target =
+      rawOs === "macos"
+        ? `darwin-${archName === "arm64" ? "aarch64" : "x86_64"}`
+        : `${rawOs === "windows" ? "windows" : "linux"}-${archName === "arm64" ? "aarch64" : "x86_64"}`;
+    const signature = fs.readFileSync(
+      path.join(updaterDirectory, `${updaterName}.sig`),
+      "utf8",
+    ).trim();
+    const manifest = {
+      version,
+      notes: `XCoin Wallet v${version}`,
+      url: `https://github.com/showtimemaker/xcoin-wallet-desktop/releases/download/v${version}/${encodeURIComponent(updaterName)}`,
+      signature,
+    };
+    fs.writeFileSync(
+      path.join(bundleRoot, `latest-${target}.json`),
+      `${JSON.stringify(manifest, null, 2)}\n`,
+    );
+  }
+}
+
 console.log(`Release artifacts named for ${osName} ${archName} v${version}`);

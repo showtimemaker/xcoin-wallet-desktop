@@ -15,7 +15,7 @@ use crate::state::{
 use crate::system::validate_external_http_url;
 use crate::wallet::{
     next_available_wallet_path, signed_xid_string, validate_auto_lock_minutes,
-    validate_lock_on_background, validate_passphrase, validate_seed_hex,
+    validate_auto_update, validate_lock_on_background, validate_passphrase, validate_seed_hex,
     validate_unlock_passphrase, wallet_path_prefix,
 };
 
@@ -36,6 +36,7 @@ fn gui_settings_include_safe_auto_lock_defaults() {
     let settings = default_settings();
     assert_eq!(settings["auto_lock_minutes"], 0);
     assert_eq!(settings["lock_on_background"], true);
+    assert_eq!(settings["auto_update"], true);
 }
 
 #[test]
@@ -167,6 +168,9 @@ fn validates_auto_lock_settings() {
     assert_eq!(validate_lock_on_background("true").unwrap(), true);
     assert_eq!(validate_lock_on_background("false").unwrap(), false);
     assert!(validate_lock_on_background("yes").is_err());
+    assert_eq!(validate_auto_update("true").unwrap(), true);
+    assert_eq!(validate_auto_update("false").unwrap(), false);
+    assert!(validate_auto_update("yes").is_err());
 }
 
 #[test]
