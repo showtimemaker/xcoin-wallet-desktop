@@ -190,10 +190,7 @@ pub(crate) fn wallet_update_setting(
             return error(message);
         }
         state.settings[key.as_str()] = json!(value);
-    } else if key != "auto_lock_minutes"
-        && key != "lock_on_background"
-        && key != "auto_update"
-    {
+    } else if key != "auto_lock_minutes" && key != "lock_on_background" && key != "auto_update" {
         state.settings[key.as_str()] = json!(value);
     }
     if key == "file" || key == "hrp" {
