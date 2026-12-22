@@ -40,7 +40,7 @@
       "endpoints": [
         "https://github.com/showtimemaker/xcoin-wallet-desktop/releases/latest/download/latest-{{target}}-{{arch}}.json"
       ],
-      "pubkey": "RWRFo3nTyCiTl+nVc1vRl81BByMCYn0vJx3A7lvkAI1jY8Irfrk"
+      "pubkey": "RWQW0JbqOSCe/m2ksdvcjr1KCIPZX99Vaj2z11HxKXHgZ90G8xPFC2VB"
     }
   }
 }
