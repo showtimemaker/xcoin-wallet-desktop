@@ -376,7 +376,7 @@ jobs:
             echo "Missing or ambiguous macOS release artifacts" >&2
             exit 1
           fi
-          cp -- "${dmgs[@]}" "${updaters[@]}" "${updater_signatures[@]}" "${manifests[@]}" \
+          cp -- "${dmgs[@]}" "${updaters[@]}" "${manifests[@]}" \
             "$RUNNER_TEMP/macos-packages/"
 
       - name: Stage Windows artifacts
@@ -393,7 +393,7 @@ jobs:
             echo "Missing or ambiguous Windows release artifacts" >&2
             exit 1
           fi
-          cp -- "${installers[@]}" "${signatures[@]}" "${manifests[@]}" \
+          cp -- "${installers[@]}" "${manifests[@]}" \
             "$RUNNER_TEMP/windows-packages/"
 
       - name: Upload macOS artifacts
@@ -433,11 +433,8 @@ jobs:
             fi
           done
           cp src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb \
-            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb.sig \
             src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm \
-            src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm.sig \
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage \
-            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage.sig \
             src-tauri/target/${{ matrix.target }}/release/bundle/latest-*.json \
             "$RUNNER_TEMP/linux-packages/"
 
@@ -544,6 +541,11 @@ jobs:
             "XCoin-Wallet-v${version}-Linux-x64.AppImage"
             "XCoin-Wallet-v${version}-Linux-arm64.AppImage"
           )
+          sig_file="$(find . -maxdepth 1 -type f -name '*.sig' -print -quit)"
+          if [[ -n "$sig_file" ]]; then
+            echo "Unexpected .sig release asset: $sig_file" >&2
+            exit 1
+          fi
           missing=0
           for asset in "${assets[@]}"; do
             if [[ ! -f "$asset" ]]; then

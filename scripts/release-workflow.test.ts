@@ -361,7 +361,6 @@ describe("macOS and Windows release artifacts", () => {
     expect(readdirSync(path.join(fixture, "macos-packages")).sort()).toEqual([
       "XCoin-Wallet-v0.1.0-macOS-x64.dmg",
       "XCoin-Wallet-v0.1.0-macOS-x64-updater.app.tar.gz",
-      "XCoin-Wallet-v0.1.0-macOS-x64-updater.app.tar.gz.sig",
       "latest-darwin-x86_64-app.json",
     ].sort());
   });
@@ -395,9 +394,8 @@ describe("macOS and Windows release artifacts", () => {
     expect(result.status).toBe(0);
     expect(readdirSync(path.join(fixture, "windows-packages")).sort()).toEqual([
       "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe",
-      "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe.sig",
       "latest-windows-x86_64-nsis.json",
-    ]);
+    ].sort());
   });
 
   it("fails when a macOS installer is missing", () => {
@@ -444,6 +442,16 @@ describe("macOS and Windows release artifacts", () => {
       encoding: "utf8",
     });
     expect(valid.status).toBe(0);
+
+    const sigAsset = path.join(releaseAssets, "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe.sig");
+    writeFileSync(sigAsset, "signature");
+    const signatureInvalid = spawnSync("bash", ["-c", releaseValidationScript!], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+    expect(signatureInvalid.status).not.toBe(0);
+    expect(signatureInvalid.stderr).toContain("Unexpected .sig release asset");
+    rmSync(sigAsset);
 
     rmSync(
       path.join(releaseAssets, "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe"),
