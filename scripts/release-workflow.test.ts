@@ -53,10 +53,13 @@ describe("release metadata", () => {
     expect(decodedPubkey).toContain("untrusted comment: minisign public key:");
     expect(decodedPubkey).toMatch(/\nRW[A-Za-z0-9+/]+\n?$/);
     expect(tauriConfig.plugins.updater.endpoints[0]).toContain(
-      "latest-{{target}}-{{arch}}.json",
+      "latest-{{target}}-{{arch}}-{{bundle_type}}.json",
     );
     expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY");
     expect(workflow).toContain("Validate updater signing configuration");
+    expect(workflow).toContain("Sign updater artifacts");
+    expect(workflow).toContain("signer sign");
+    expect(workflow).toContain("expected_manifest_count=3");
     expect(workflow).toContain("latest-*.json");
   });
 });
@@ -74,6 +77,7 @@ describe("release artifact names", () => {
     target: string,
     format: string,
     fileName: string,
+    signed = false,
   ) {
     const directory = path.join(
       fixture,
@@ -86,11 +90,18 @@ describe("release artifact names", () => {
     );
     mkdirSync(directory, { recursive: true });
     writeFileSync(path.join(directory, fileName), format);
+    if (signed) {
+      writeFileSync(
+        path.join(directory, `${fileName}.sig`),
+        `${fileName}-signature`,
+      );
+    }
   }
 
   it("adds the version, OS, and architecture to macOS assets", () => {
     const target = "aarch64-apple-darwin";
     createBundle(target, "dmg", "XCoin.Wallet_0.1.0_aarch64.dmg");
+    createBundle(target, "macos", "XCoin-Wallet.app.tar.gz", true);
 
     execFileSync(
       process.execPath,
@@ -106,7 +117,12 @@ describe("release artifact names", () => {
 
   it("adds the version, OS, and architecture to Windows assets", () => {
     const target = "x86_64-pc-windows-msvc";
-    createBundle(target, "nsis", "XCoin_Wallet_0.1.0_x64-setup.exe");
+    createBundle(
+      target,
+      "nsis",
+      "XCoin_Wallet_0.1.0_x64-setup.exe",
+      true,
+    );
 
     execFileSync(
       process.execPath,
@@ -117,14 +133,43 @@ describe("release artifact names", () => {
     const directory = path.join(fixture, "src-tauri", "target", target, "release", "bundle", "nsis");
     expect(readdirSync(directory)).toEqual([
       "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe",
+      "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe.sig",
     ]);
+
+    const manifest = JSON.parse(
+      readFileSync(
+        path.join(
+          fixture,
+          "src-tauri",
+          "target",
+          target,
+          "release",
+          "bundle",
+          "latest-windows-x86_64-nsis.json",
+        ),
+        "utf8",
+      ),
+    );
+    expect(manifest.url).toContain(
+      "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe",
+    );
   });
 
   it("adds the version, OS, and architecture to Linux assets", () => {
     const target = "x86_64-unknown-linux-gnu";
-    createBundle(target, "deb", "XCoin.Wallet_0.1.0_amd64.deb");
-    createBundle(target, "rpm", "XCoin.Wallet-0.1.0-1.x86_64.rpm");
-    createBundle(target, "appimage", "XCoin.Wallet_0.1.0_amd64.AppImage");
+    createBundle(target, "deb", "XCoin.Wallet_0.1.0_amd64.deb", true);
+    createBundle(
+      target,
+      "rpm",
+      "XCoin.Wallet-0.1.0-1.x86_64.rpm",
+      true,
+    );
+    createBundle(
+      target,
+      "appimage",
+      "XCoin.Wallet_0.1.0_amd64.AppImage",
+      true,
+    );
 
     execFileSync(
       process.execPath,
@@ -146,15 +191,35 @@ describe("release artifact names", () => {
         "bundle",
         format,
       );
-      expect(readdirSync(directory)).toEqual([fileName]);
+      expect(readdirSync(directory)).toEqual([fileName, `${fileName}.sig`]);
+    }
+
+    const bundle = path.join(
+      fixture,
+      "src-tauri",
+      "target",
+      target,
+      "release",
+      "bundle",
+    );
+    for (const bundleType of ["deb", "rpm", "appimage"]) {
+      const manifest = JSON.parse(
+        readFileSync(
+          path.join(
+            bundle,
+            `latest-linux-x86_64-${bundleType}.json`,
+          ),
+          "utf8",
+        ),
+      );
+      expect(manifest.signature).toBeTruthy();
     }
   });
 
   it("creates a signed macOS updater manifest", () => {
     const target = "aarch64-apple-darwin";
     createBundle(target, "dmg", "XCoin-Wallet.dmg");
-    createBundle(target, "macos", "XCoin-Wallet.app.tar.gz");
-    createBundle(target, "macos", "XCoin-Wallet.app.tar.gz.sig");
+    createBundle(target, "macos", "XCoin-Wallet.app.tar.gz", true);
 
     execFileSync(
       process.execPath,
@@ -171,13 +236,31 @@ describe("release artifact names", () => {
       "bundle",
     );
     const manifest = JSON.parse(
-      readFileSync(path.join(bundle, "latest-darwin-aarch64.json"), "utf8"),
+      readFileSync(
+        path.join(bundle, "latest-darwin-aarch64-app.json"),
+        "utf8",
+      ),
     );
     expect(manifest.version).toBe("0.1.0");
     expect(manifest.url).toContain(
       "XCoin-Wallet-v0.1.0-macOS-arm64-updater.app.tar.gz",
     );
     expect(manifest.signature).toBeTruthy();
+  });
+
+  it("fails when an updater signature is missing", () => {
+    const target = "aarch64-apple-darwin";
+    createBundle(target, "dmg", "XCoin-Wallet.dmg");
+    createBundle(target, "macos", "XCoin-Wallet.app.tar.gz");
+
+    const result = spawnSync(
+      process.execPath,
+      [artifactScript, "macos", "arm64", "0.1.0", target],
+      { cwd: fixture, encoding: "utf8" },
+    );
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Missing updater signature");
   });
 });
 

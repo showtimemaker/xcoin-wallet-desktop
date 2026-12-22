@@ -292,6 +292,52 @@ jobs:
               "$dmg_dir/unsigned-XCoin-Wallet.dmg"
           fi
 
+          updater_archive="${app}.tar.gz"
+          rm -f "$updater_archive" "$updater_archive.sig"
+          tar -czf "$updater_archive" \
+            -C "$(dirname "$app")" \
+            "$(basename "$app")"
+
+      - name: Sign updater artifacts
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bundle_root="src-tauri/target/${{ matrix.target }}/release/bundle"
+          shopt -s nullglob
+          case "${{ matrix.os }}" in
+            macos)
+              updater_artifacts=("$bundle_root/macos/"*.app.tar.gz)
+              ;;
+            windows)
+              updater_artifacts=("$bundle_root/nsis/"*.exe)
+              ;;
+            linux)
+              updater_artifacts=(
+                "$bundle_root/deb/"*.deb
+                "$bundle_root/rpm/"*.rpm
+                "$bundle_root/appimage/"*.AppImage
+              )
+              ;;
+          esac
+          if [[ "${#updater_artifacts[@]}" == "0" ]]; then
+            echo "No updater artifacts were produced" >&2
+            exit 1
+          fi
+          for updater_artifact in "${updater_artifacts[@]}"; do
+            if [[ ! -s "${updater_artifact}.sig" ]]; then
+              npm run tauri -- signer sign \
+                --app-version "${{ needs.prepare.outputs.version }}" \
+                "$updater_artifact"
+            fi
+            if [[ ! -s "${updater_artifact}.sig" ]]; then
+              echo "Updater signature was not created for ${updater_artifact}" >&2
+              exit 1
+            fi
+          done
+
       - name: Normalize release artifact names
         shell: bash
         run: |
@@ -305,9 +351,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          expected_manifest_count=1
+          if [[ "${{ matrix.os }}" == "linux" ]]; then
+            expected_manifest_count=3
+          fi
           manifest_count="$(find "src-tauri/target/${{ matrix.target }}/release/bundle" -maxdepth 1 -name 'latest-*.json' -type f | wc -l | tr -d ' ')"
-          if [[ "$manifest_count" != "1" ]]; then
-            echo "Expected exactly one updater manifest, found ${manifest_count}" >&2
+          if [[ "$manifest_count" != "$expected_manifest_count" ]]; then
+            echo "Expected ${expected_manifest_count} updater manifests, found ${manifest_count}" >&2
             exit 1
           fi
 
@@ -353,9 +403,11 @@ jobs:
             fi
           done
           cp src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb \
+            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb.sig \
             src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm \
+            src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm.sig \
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage \
-            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage.tar.gz* \
+            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage.sig \
             src-tauri/target/${{ matrix.target }}/release/bundle/latest-*.json \
             "$RUNNER_TEMP/linux-packages/"
 

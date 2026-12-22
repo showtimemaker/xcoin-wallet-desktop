@@ -64,8 +64,8 @@ Examples:
 ### Automatic updates
 
 The desktop app checks GitHub Releases for signed updater artifacts at startup
-and under **Settings > Updates**. Update packages are generated for macOS,
-Windows, and Linux and verified with the public key in
+and under **Settings > Updates**. Update packages are generated for each macOS,
+Windows, and Linux installer type and verified with the public key in
 `src-tauri/tauri.conf.json` before installation.
 
 Automatic download and installation can be enabled or disabled in

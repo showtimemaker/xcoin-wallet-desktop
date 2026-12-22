@@ -38,7 +38,7 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://github.com/showtimemaker/xcoin-wallet-desktop/releases/latest/download/latest-{{target}}-{{arch}}.json"
+        "https://github.com/showtimemaker/xcoin-wallet-desktop/releases/latest/download/latest-{{target}}-{{arch}}-{{bundle_type}}.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZFOUUyMDM5RUE5NkQwMTYKUldRVzBKYnFPU0NlL20ya3NkdmNqcjFLQ0lQWlg5OVZhajJ6MTFIeEtYSGdaOTBHOHhQRkMyVkIK"
     }

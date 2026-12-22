@@ -41,14 +41,46 @@ const bundleRoot = path.join(
 
 const specifications =
   rawOs === "macos"
-    ? [{ directory: "dmg", extension: ".dmg", suffix: "" }]
+    ? [
+        { directory: "dmg", extension: ".dmg", suffix: "" },
+        {
+          directory: "macos",
+          extension: ".app.tar.gz",
+          suffix: "-updater",
+          updaterBundleType: "app",
+        },
+      ]
     : rawOs === "windows"
-      ? [{ directory: "nsis", extension: ".exe", suffix: "-setup" }]
+      ? [
+          {
+            directory: "nsis",
+            extension: ".exe",
+            suffix: "-setup",
+            updaterBundleType: "nsis",
+          },
+        ]
       : [
-          { directory: "deb", extension: ".deb", suffix: "" },
-          { directory: "rpm", extension: ".rpm", suffix: "" },
-          { directory: "appimage", extension: ".AppImage", suffix: "" },
+          {
+            directory: "deb",
+            extension: ".deb",
+            suffix: "",
+            updaterBundleType: "deb",
+          },
+          {
+            directory: "rpm",
+            extension: ".rpm",
+            suffix: "",
+            updaterBundleType: "rpm",
+          },
+          {
+            directory: "appimage",
+            extension: ".AppImage",
+            suffix: "",
+            updaterBundleType: "appimage",
+          },
         ];
+
+const manifests = [];
 
 for (const specification of specifications) {
   const directory = path.join(bundleRoot, specification.directory);
@@ -61,88 +93,62 @@ for (const specification of specifications) {
     .filter(
       (entry) =>
         entry.isFile() &&
-        path.extname(entry.name).toLowerCase() ===
-          specification.extension.toLowerCase(),
+        entry.name
+          .toLowerCase()
+          .endsWith(specification.extension.toLowerCase()),
     )
     .map((entry) => entry.name);
 
-  if (matchingFiles.length === 0) {
+  if (matchingFiles.length !== 1) {
     throw new Error(
-      `Missing ${specification.extension} bundle in ${directory}`,
+      `Expected exactly one ${specification.extension} bundle in ${directory}, found ${matchingFiles.length}`,
     );
   }
 
-  for (const fileName of matchingFiles) {
-    const destinationName =
-      `${prefix}${specification.suffix}${specification.extension}`;
-    const source = path.join(directory, fileName);
-    const destination = path.join(directory, destinationName);
-    if (source !== destination) {
-      fs.renameSync(source, destination);
-    }
+  const [fileName] = matchingFiles;
+  const destinationName =
+    `${prefix}${specification.suffix}${specification.extension}`;
+  const source = path.join(directory, fileName);
+  const destination = path.join(directory, destinationName);
+  if (source !== destination) {
+    fs.renameSync(source, destination);
   }
-}
 
-const updaterSpecifications =
-  rawOs === "macos"
-    ? { directory: "macos", extensions: [".app.tar.gz"] }
-    : rawOs === "windows"
-      ? { directory: "nsis", extensions: [".nsis.zip", ".zip"] }
-      : { directory: "appimage", extensions: [".AppImage.tar.gz"] };
-
-const updaterDirectory = path.join(bundleRoot, updaterSpecifications.directory);
-if (fs.existsSync(updaterDirectory)) {
-  const updaterFiles = fs
-    .readdirSync(updaterDirectory, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
-    .filter((fileName) =>
-      updaterSpecifications.extensions.some((extension) =>
-        fileName.toLowerCase().endsWith(extension.toLowerCase()),
-      ),
-    );
-
-  for (const fileName of updaterFiles) {
-    const signatureName = `${fileName}.sig`;
-    const signaturePath = path.join(updaterDirectory, signatureName);
-    if (!fs.existsSync(signaturePath)) continue;
-
-    const updaterSuffix =
-      rawOs === "macos"
-        ? "-updater.app.tar.gz"
-        : rawOs === "windows"
-          ? "-updater.nsis.zip"
-          : "-updater.AppImage.tar.gz";
-    const updaterName = `${prefix}${updaterSuffix}`;
-    const updaterPath = path.join(updaterDirectory, updaterName);
-    const sourcePath = path.join(updaterDirectory, fileName);
-    if (sourcePath !== updaterPath) {
-      fs.renameSync(sourcePath, updaterPath);
+  if (specification.updaterBundleType) {
+    const sourceSignature = `${source}.sig`;
+    const destinationSignature = `${destination}.sig`;
+    if (!fs.existsSync(sourceSignature)) {
+      throw new Error(`Missing updater signature: ${sourceSignature}`);
     }
-    fs.renameSync(
-      signaturePath,
-      path.join(updaterDirectory, `${updaterName}.sig`),
-    );
+    if (sourceSignature !== destinationSignature) {
+      fs.renameSync(sourceSignature, destinationSignature);
+    }
 
-    const target =
-      rawOs === "macos"
-        ? `darwin-${archName === "arm64" ? "aarch64" : "x86_64"}`
-        : `${rawOs === "windows" ? "windows" : "linux"}-${archName === "arm64" ? "aarch64" : "x86_64"}`;
-    const signature = fs.readFileSync(
-      path.join(updaterDirectory, `${updaterName}.sig`),
-      "utf8",
-    ).trim();
+    const signature = fs.readFileSync(destinationSignature, "utf8").trim();
+    if (!signature) {
+      throw new Error(`Updater signature is empty: ${destinationSignature}`);
+    }
+
+    const platform =
+      rawOs === "macos" ? "darwin" : rawOs === "windows" ? "windows" : "linux";
+    const architecture = archName === "arm64" ? "aarch64" : "x86_64";
+    const updaterTarget =
+      `${platform}-${architecture}-${specification.updaterBundleType}`;
     const manifest = {
       version,
       notes: `XCoin Wallet v${version}`,
-      url: `https://github.com/showtimemaker/xcoin-wallet-desktop/releases/download/v${version}/${encodeURIComponent(updaterName)}`,
+      url: `https://github.com/showtimemaker/xcoin-wallet-desktop/releases/download/v${version}/${encodeURIComponent(destinationName)}`,
       signature,
     };
+    const manifestName = `latest-${updaterTarget}.json`;
     fs.writeFileSync(
-      path.join(bundleRoot, `latest-${target}.json`),
+      path.join(bundleRoot, manifestName),
       `${JSON.stringify(manifest, null, 2)}\n`,
     );
+    manifests.push(manifestName);
   }
 }
 
-console.log(`Release artifacts named for ${osName} ${archName} v${version}`);
+console.log(
+  `Release artifacts named for ${osName} ${archName} v${version}; created ${manifests.join(", ")}`,
+);
