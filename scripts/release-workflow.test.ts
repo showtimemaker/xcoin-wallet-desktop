@@ -12,6 +12,15 @@ const tauriConfig = JSON.parse(
 const stageScript = workflow.match(/- name: Stage Linux artifacts\n[\s\S]*?        run: \|\n((?:          .*\n)+)/)?.[1]
   .replace(/^          /gm, "")
   .replaceAll("${{ matrix.target }}", "test-target");
+const macStageScript = workflow.match(/- name: Stage macOS artifacts\n[\s\S]*?        run: \|\n((?:          .*\n)+)/)?.[1]
+  .replace(/^          /gm, "")
+  .replaceAll("${{ matrix.target }}", "test-target");
+const windowsStageScript = workflow.match(/- name: Stage Windows artifacts\n[\s\S]*?        run: \|\n((?:          .*\n)+)/)?.[1]
+  .replace(/^          /gm, "")
+  .replaceAll("${{ matrix.target }}", "test-target");
+const releaseValidationScript = workflow.match(/- name: Validate release assets\n[\s\S]*?        run: \|\n((?:          .*\n)+)/)?.[1]
+  .replace(/^          /gm, "")
+  .replaceAll("${{ needs.prepare.outputs.version }}", "0.1.0");
 let fixture: string;
 
 describe("release metadata", () => {
@@ -305,5 +314,145 @@ describe("Linux release artifacts", () => {
       writeFileSync(path.join(directory, `XCoin Wallet_amd64.${format}`), format);
     }
     expect(stage().status).not.toBe(0);
+  });
+});
+
+describe("macOS and Windows release artifacts", () => {
+  beforeEach(() => {
+    fixture = mkdtempSync(path.join(tmpdir(), "platform-artifacts-"));
+  });
+
+  afterEach(() => {
+    rmSync(fixture, { recursive: true, force: true });
+  });
+
+  it("stages macOS installers and updater files at the artifact root", () => {
+    const bundle = path.join(
+      fixture,
+      "src-tauri/target/test-target/release/bundle",
+    );
+    mkdirSync(path.join(bundle, "dmg"), { recursive: true });
+    mkdirSync(path.join(bundle, "macos"), { recursive: true });
+    writeFileSync(
+      path.join(bundle, "dmg", "XCoin-Wallet-v0.1.0-macOS-x64.dmg"),
+      "dmg",
+    );
+    writeFileSync(
+      path.join(bundle, "macos", "XCoin-Wallet-v0.1.0-macOS-x64-updater.app.tar.gz"),
+      "app",
+    );
+    writeFileSync(
+      path.join(bundle, "macos", "XCoin-Wallet-v0.1.0-macOS-x64-updater.app.tar.gz.sig"),
+      "sig",
+    );
+    writeFileSync(
+      path.join(bundle, "latest-darwin-x86_64-app.json"),
+      "{}",
+    );
+
+    expect(macStageScript).toBeDefined();
+    const result = spawnSync("bash", ["-c", macStageScript!], {
+      cwd: fixture,
+      env: { ...process.env, RUNNER_TEMP: fixture },
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(0);
+    expect(readdirSync(path.join(fixture, "macos-packages")).sort()).toEqual([
+      "XCoin-Wallet-v0.1.0-macOS-x64.dmg",
+      "XCoin-Wallet-v0.1.0-macOS-x64-updater.app.tar.gz",
+      "XCoin-Wallet-v0.1.0-macOS-x64-updater.app.tar.gz.sig",
+      "latest-darwin-x86_64-app.json",
+    ].sort());
+  });
+
+  it("stages Windows installers at the artifact root", () => {
+    const bundle = path.join(
+      fixture,
+      "src-tauri/target/test-target/release/bundle",
+    );
+    mkdirSync(path.join(bundle, "nsis"), { recursive: true });
+    writeFileSync(
+      path.join(bundle, "nsis", "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe"),
+      "exe",
+    );
+    writeFileSync(
+      path.join(bundle, "nsis", "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe.sig"),
+      "sig",
+    );
+    writeFileSync(
+      path.join(bundle, "latest-windows-x86_64-nsis.json"),
+      "{}",
+    );
+
+    expect(windowsStageScript).toBeDefined();
+    const result = spawnSync("bash", ["-c", windowsStageScript!], {
+      cwd: fixture,
+      env: { ...process.env, RUNNER_TEMP: fixture },
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(0);
+    expect(readdirSync(path.join(fixture, "windows-packages")).sort()).toEqual([
+      "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe",
+      "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe.sig",
+      "latest-windows-x86_64-nsis.json",
+    ]);
+  });
+
+  it("fails when a macOS installer is missing", () => {
+    const bundle = path.join(
+      fixture,
+      "src-tauri/target/test-target/release/bundle",
+    );
+    mkdirSync(path.join(bundle, "dmg"), { recursive: true });
+    mkdirSync(path.join(bundle, "macos"), { recursive: true });
+
+    expect(macStageScript).toBeDefined();
+    const result = spawnSync("bash", ["-c", macStageScript!], {
+      cwd: fixture,
+      env: { ...process.env, RUNNER_TEMP: fixture },
+      encoding: "utf8",
+    });
+
+    expect(result.status).not.toBe(0);
+  });
+
+  it("validates macOS, Windows, and Linux installer assets before publishing", () => {
+    expect(releaseValidationScript).toBeDefined();
+    const releaseAssets = path.join(fixture, "release-assets");
+    mkdirSync(releaseAssets);
+    for (const fileName of [
+      "XCoin-Wallet-v0.1.0-macOS-x64.dmg",
+      "XCoin-Wallet-v0.1.0-macOS-arm64.dmg",
+      "XCoin-Wallet-v0.1.0-macOS-x64-updater.app.tar.gz",
+      "XCoin-Wallet-v0.1.0-macOS-arm64-updater.app.tar.gz",
+      "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe",
+      "XCoin-Wallet-v0.1.0-Windows-arm64-setup.exe",
+      "XCoin-Wallet-v0.1.0-Linux-x64.deb",
+      "XCoin-Wallet-v0.1.0-Linux-arm64.deb",
+      "XCoin-Wallet-v0.1.0-Linux-x64.rpm",
+      "XCoin-Wallet-v0.1.0-Linux-arm64.rpm",
+      "XCoin-Wallet-v0.1.0-Linux-x64.AppImage",
+      "XCoin-Wallet-v0.1.0-Linux-arm64.AppImage",
+    ]) {
+      writeFileSync(path.join(releaseAssets, fileName), fileName);
+    }
+
+    const valid = spawnSync("bash", ["-c", releaseValidationScript!], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+    expect(valid.status).toBe(0);
+
+    rmSync(
+      path.join(releaseAssets, "XCoin-Wallet-v0.1.0-Windows-x64-setup.exe"),
+    );
+    const invalid = spawnSync("bash", ["-c", releaseValidationScript!], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+    expect(invalid.status).not.toBe(0);
+    expect(invalid.stderr).toContain("Missing release asset");
   });
 });
