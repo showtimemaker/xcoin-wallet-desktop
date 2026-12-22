@@ -134,6 +134,10 @@ export type UpdateInfo = {
   date: string | null;
 };
 
+export function getUpdateCheckMessage(update: UpdateInfo | null): string | null {
+  return update ? null : "You are already using the latest version.";
+}
+
 let pendingUpdate: Update | null = null;
 
 export const updateApi = {

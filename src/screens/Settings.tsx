@@ -8,7 +8,12 @@ import { Select } from "../components/controls/Select";
 import { PageHead } from "../components/PageHead";
 import { SettingRow } from "../components/layout/SettingRow";
 import { validateExplorerUrl, validateUnlockPassphrase } from "../lib/validation";
-import { setContentProtected, updateApi, walletApi } from "../lib/tauri";
+import {
+  getUpdateCheckMessage,
+  setContentProtected,
+  updateApi,
+  walletApi,
+} from "../lib/tauri";
 import type { UpdateInfo } from "../lib/tauri";
 import { useWalletStore } from "../store/walletStore";
 import type { WalletSettings } from "../types/wallet";
@@ -130,6 +135,8 @@ export function Settings() {
     try {
       const available = await updateApi.check();
       setUpdate(available);
+      const message = getUpdateCheckMessage(available);
+      if (message) notify(message, "ok");
     } catch (error) {
       setUpdate(null);
       notify(error instanceof Error ? error.message : String(error), "error");

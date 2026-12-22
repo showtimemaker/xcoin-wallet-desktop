@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
-import { paymentApi, walletApi } from "./tauri";
+import { getUpdateCheckMessage, paymentApi, walletApi } from "./tauri";
 
 const dialogMocks = vi.hoisted(() => ({
   open: vi.fn(),
@@ -17,6 +17,25 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 }));
 
 const mockedInvoke = vi.mocked(invoke);
+
+describe("update checks", () => {
+  it("returns a latest-version message when no update is available", () => {
+    expect(getUpdateCheckMessage(null)).toBe(
+      "You are already using the latest version.",
+    );
+  });
+
+  it("does not show a latest-version message when an update is available", () => {
+    expect(
+      getUpdateCheckMessage({
+        version: "0.11.0",
+        currentVersion: "0.10.0",
+        body: null,
+        date: null,
+      }),
+    ).toBeNull();
+  });
+});
 
 describe("walletApi", () => {
   beforeEach(() => {
