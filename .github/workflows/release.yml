@@ -570,6 +570,7 @@ jobs:
           draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
           prerelease: ${{ needs.prepare.outputs.prerelease }}
           generate_release_notes: true
+          overwrite_files: true
           fail_on_unmatched_files: true
           files: |
             release-assets/*
