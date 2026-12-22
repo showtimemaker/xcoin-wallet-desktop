@@ -47,6 +47,11 @@ describe("release metadata", () => {
   it("configures signed Tauri updater artifacts and GitHub endpoints", () => {
     expect(tauriConfig.bundle.createUpdaterArtifacts).toBe(true);
     expect(tauriConfig.plugins.updater.pubkey).toBeTruthy();
+    const pubkey = tauriConfig.plugins.updater.pubkey;
+    expect(pubkey).toMatch(/^[A-Za-z0-9+/]+={0,2}$/);
+    const decodedPubkey = Buffer.from(pubkey, "base64").toString("utf8");
+    expect(decodedPubkey).toContain("untrusted comment: minisign public key:");
+    expect(decodedPubkey).toMatch(/\nRW[A-Za-z0-9+/]+\n?$/);
     expect(tauriConfig.plugins.updater.endpoints[0]).toContain(
       "latest-{{target}}-{{arch}}.json",
     );
